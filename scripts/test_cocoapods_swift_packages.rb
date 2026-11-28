@@ -77,6 +77,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     subspecs: {
       'nopush' => %w[MessagingPush],
       'fcm' => %w[MessagingPushFCM CioFirebaseWrapper],
+      'fcm-core' => %w[MessagingPushFCM CioFirebaseWrapper],
       'location' => %w[Location],
       'geofence' => %w[Location LocationGeofence],
       'liveactivities' => %w[LiveActivities LiveActivities_Attributes LiveActivities_Templates],
@@ -191,6 +192,14 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     expected = (BASE_PRODUCTS + FCM_PRODUCTS + %w[LiveActivities LiveActivities_Attributes LiveActivities_Templates
                                                   Location LocationGeofence]).sort
     assert_equal({ URL => expected }, packages(target))
+  end
+
+  def test_fcm_core_links_fcm_like_fcm
+    registrations['customer_io'] = PLUGIN
+    pods = project
+    target = library(pods, 'customer_io')
+    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm-core])], pods))
+    assert_equal({ URL => (BASE_PRODUCTS + FCM_PRODUCTS).sort }, packages(target))
   end
 
   def test_rerunning_without_a_subspec_removes_what_it_added
@@ -384,8 +393,8 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     targets = [pod_target('customer_io'),
                pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
     error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
-    assert_includes error.message, "so don't add it"
-    assert_includes error.message, 'turn on Swift Package Manager for the app'
+    assert_includes error.message, "pod 'customer_io/fcm-core', :path => '.symlinks/plugins/customer_io/ios'"
+    assert_includes error.message, "Don't use `customer_io/fcm`"
   end
 
   def test_the_widget_range_starts_at_the_pins_major_version
@@ -586,13 +595,15 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     names = all_dependencies(spec)
     assert_empty names.grep(CustomerIO::SwiftPackages::TRUNK_POD)
     assert_equal %w[FirebaseMessaging Flutter], names.sort
-    assert_equal %w[fcm geofence liveactivities location nopush], spec.subspecs.map(&:base_name).sort
+    assert_equal %w[fcm fcm-core geofence liveactivities location nopush], spec.subspecs.map(&:base_name).sort
     assert_equal ['nopush'], spec.default_subspecs
     fcm = spec.subspecs.find { |s| s.base_name == 'fcm' }
     firebase = fcm.dependencies(Pod::Platform.ios).find { |d| d.name == 'FirebaseMessaging' }
     assert_equal ['< 14.0.0', '>= 8.7.0'], firebase.requirement.as_list.sort
+    fcm_core = spec.subspecs.find { |s| s.base_name == 'fcm-core' }
+    assert_equal %w[Flutter], fcm_core.dependencies(Pod::Platform.ios).map(&:name)
     conditions = spec.subspecs.map { |sub| [sub.base_name, sub.attributes_hash.dig('pod_target_xcconfig', 'OTHER_SWIFT_FLAGS')] }.to_h
-    assert_equal({ 'nopush' => nil, 'fcm' => nil, 'location' => '-DCIO_LOCATION_ENABLED',
+    assert_equal({ 'nopush' => nil, 'fcm' => nil, 'fcm-core' => nil, 'location' => '-DCIO_LOCATION_ENABLED',
                    'geofence' => '-DCIO_LOCATION_ENABLED -DCIO_GEOFENCE_ENABLED',
                    'liveactivities' => '-DCIO_LIVEACTIVITIES_ENABLED' }, conditions)
     assert_equal native_sdk_version, spec.attributes_hash['pod_target_xcconfig']['CUSTOMERIO_IOS_VERSION']

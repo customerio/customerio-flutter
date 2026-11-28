@@ -41,6 +41,11 @@ Pod::Spec.new do |s|
     ss.dependency "FirebaseMessaging", ">= 8.7.0", "< 14.0.0"
   end
 
+  # FCM without the FirebaseMessaging pod, for apps that get Firebase another way (for example from Swift Package
+  # Manager). CioFirebaseWrapper finds FirebaseMessaging at runtime. Replaces customerio-ios's `CioFirebaseWrapper/Core` pod.
+  s.subspec 'fcm-core' do |ss|
+  end
+
   # Optional modules, opt in by adding the subspec. The plugin's Swift compiles each one's code only when its module
   # can be imported and, outside Swift Package Manager, when its subspec's condition is set: every customerio-ios
   # module builds into one shared folder, so a module another target (or an earlier build) put there must not switch
@@ -70,6 +75,7 @@ Pod::Spec.new do |s|
     subspecs: {
       'nopush' => %w[MessagingPush],
       'fcm' => %w[MessagingPushFCM CioFirebaseWrapper],
+      'fcm-core' => %w[MessagingPushFCM CioFirebaseWrapper],
       'location' => %w[Location],
       'geofence' => %w[Location LocationGeofence],
       'liveactivities' => %w[LiveActivities LiveActivities_Attributes LiveActivities_Templates],

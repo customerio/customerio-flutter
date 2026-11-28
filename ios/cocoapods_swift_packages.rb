@@ -221,10 +221,11 @@ module CustomerIO
             'Location, Geofence and Live Activities are switched by android/gradle.properties ' \
             '(customerio_location_enabled, customerio_geofence_enabled, customerio_live_activities_enabled).'
         elsif firebase_wrapper_core_only?(installer)
-          '`CioFirebaseWrapper/Core` took FirebaseMessaging from your app rather than from CocoaPods. ' \
-            "`pod 'customer_io/fcm'` would add FirebaseMessaging from CocoaPods as well, so don't add it. To keep " \
-            'Firebase from Swift Package Manager, turn on Swift Package Manager for the app: the plugin then links FCM ' \
-            'from its Swift package and FlutterFire provides Firebase.'
+          "For FCM with FirebaseMessaging from your app (what `CioFirebaseWrapper/Core` did), use `pod " \
+            "'customer_io/fcm-core', :path => '#{POD_PATH}'`: it links MessagingPushFCM and CioFirebaseWrapper " \
+            "without the FirebaseMessaging pod. Don't use `customer_io/fcm`, which adds that pod, a second Firebase. " \
+            'For Location, LocationGeofence and LiveActivities, use the `location`, `geofence` and `liveactivities` ' \
+            'subspecs.'
         else
           "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => " \
             "'#{POD_PATH}'` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \

@@ -27,8 +27,8 @@ Find your setup below. Most apps change nothing.
 | Swift Package Manager on, but `ios/Podfile` still has `pod 'customer_io/...'` lines | Remove those lines (see [below](#swift-package-manager-on-with-customer_io-pod-lines)). |
 | An add-to-app module built with `flutter build ios-framework` | Embed the module with CocoaPods instead (see [below](#add-to-app-with-flutter-build-ios-framework)). |
 | Live Activity widget with `pod 'CustomerIOLiveActivitiesTemplates'` / `pod 'CustomerIOLiveActivitiesAttributes'` | Replace them with the Swift package (see [below](#live-activity-widget)). |
-| Any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `fcm`, `location`, `geofence` and `liveactivities` subspecs for those modules. |
-| `pod 'CioFirebaseWrapper/Core'`, with Firebase from Swift Package Manager | Remove it and turn on Swift Package Manager for the app. Don't add `customer_io/fcm`: it brings FirebaseMessaging from CocoaPods, a second copy of Firebase. |
+| `pod 'CioFirebaseWrapper/Core'`, with Firebase from somewhere other than CocoaPods (for example Swift Package Manager) | Replace it with `pod 'customer_io/fcm-core', :path => '.symlinks/plugins/customer_io/ios'`, which links FCM without the FirebaseMessaging pod. Don't use `customer_io/fcm`: it brings FirebaseMessaging from CocoaPods, a second copy of Firebase. |
+| Any other `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `fcm`, `location`, `geofence` and `liveactivities` subspecs for those modules. |
 | A customerio-ios Swift package you added in Xcode (for a widget or extension) with an exact version | Change it to "Up to Next Major Version" from 5.0.0 (see [below](#exact-customerio-ios-versions-in-your-xcode-project)). |
 
 For the Podfile cases above, `pod install` stops with a message that names the lines to change (for leftover subspec
