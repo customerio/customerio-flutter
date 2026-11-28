@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'pathname'
 
 module CustomerIO
   # Gives the customer_io and customer_io_richpush pods customerio-ios as a Swift package, for apps whose pods CocoaPods
@@ -26,6 +27,7 @@ module CustomerIO
     # Pods customerio-ios published to CocoaPods trunk up to 5.3.1.
     TRUNK_POD = /\A(CustomerIO[A-Za-z]*|CioFirebaseWrapper)\z/.freeze
     PLUGIN_POD = 'customer_io'
+    # Where Flutter's podhelper links the plugin in an app; an add-to-app host links it from the module's .ios folder.
     POD_PATH = '.symlinks/plugins/customer_io/ios'
     MIGRATION_GUIDE = 'https://github.com/customerio/customerio-flutter/blob/main/doc/migrate-5-to-6.md'
     # customer_io subspecs and the android/gradle.properties keys that turn the same modules on in Swift Package
@@ -134,7 +136,7 @@ module CustomerIO
           customer_io gets customerio-ios from its Swift package, so it can't be installed together with these pods from customerio-ios's CocoaPods releases: #{trunk.join(', ')}.
           Remove the Podfile lines that add them, then run `pod install` again:
           - App target: remove any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper...'` line. #{app_target_advice(installer)}
-          - Notification Service Extension: use `pod 'customer_io_richpush/fcm', :path => '#{POD_PATH}'`.
+          - Notification Service Extension: use `pod 'customer_io_richpush/fcm', :path => '#{plugin_pod_path(installer)}'`.
           - Live Activity widget: remove `pod 'CustomerIOLiveActivitiesAttributes'` and `pod 'CustomerIOLiveActivitiesTemplates'` (and the widget's `target` block if nothing else is left in it). In Xcode, select your project, open Package Dependencies, click +, enter #{CUSTOMERIO_IOS_URL}, choose "Up to Next Major Version" from #{widget_minimum_version}, and add the LiveActivities_Attributes and LiveActivities_Templates products to the widget target.
           Migration guide: #{MIGRATION_GUIDE}
         MSG
@@ -222,16 +224,27 @@ module CustomerIO
             '(customerio_location_enabled, customerio_geofence_enabled, customerio_live_activities_enabled).'
         elsif firebase_wrapper_core_only?(installer)
           "For FCM with FirebaseMessaging from your app (what `CioFirebaseWrapper/Core` did), use `pod " \
-            "'customer_io/fcm-core', :path => '#{POD_PATH}'`: it links MessagingPushFCM and CioFirebaseWrapper " \
+            "'customer_io/fcm-core', :path => '#{plugin_pod_path(installer)}'`: it links MessagingPushFCM and CioFirebaseWrapper " \
             "without the FirebaseMessaging pod. Don't use `customer_io/fcm`, which adds that pod, a second Firebase. " \
             'For Location, LocationGeofence and LiveActivities, use the `location`, `geofence` and `liveactivities` ' \
             'subspecs.'
         else
           "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => " \
-            "'#{POD_PATH}'` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \
+            "'#{plugin_pod_path(installer)}'` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \
             "brings FirebaseMessaging, as CioFirebaseWrapper's pod did. For Location, LocationGeofence and " \
             'LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.'
         end
+      end
+
+      # The `:path` this install uses for the plugin's pods, relative to the Podfile, for the Podfile lines a message
+      # suggests.
+      def plugin_pod_path(installer)
+        name = registrations.keys.find { |pod| installer.pod_targets.any? { |t| t.pod_name == pod } }
+        return POD_PATH unless name
+
+        root = File.expand_path(installation_root(installer).to_s)
+        pod_dir = File.expand_path(installer.sandbox.pod_dir(name).to_s, root)
+        Pathname.new(pod_dir).relative_path_from(Pathname.new(root)).to_s
       end
 
       # Whether Flutter builds the plugin with Swift Package Manager in the project that linked this plugin's pods.

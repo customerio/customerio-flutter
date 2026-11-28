@@ -388,6 +388,21 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     refute_includes error.message, "pod 'customer_io/fcm'"
   end
 
+  # An add-to-app host links the plugin from the Flutter module's .ios folder, so the suggested lines use that path.
+  def test_trunk_advice_uses_the_plugin_path_of_an_add_to_app_host
+    registrations['customer_io'] = PLUGIN
+    mod = File.join(@dir, 'my_flutter')
+    write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => false }), mod)
+    plugin_dir = File.join(mod, '.ios', '.symlinks', 'plugins', 'customer_io', 'ios')
+    targets = [pod_target('customer_io'),
+               pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
+    error = assert_raises(Pod::Informative) do
+      CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project, plugin_dir: plugin_dir))
+    end
+    assert_includes error.message, "pod 'customer_io/fcm-core', :path => '../my_flutter/.ios/.symlinks/plugins/customer_io/ios'"
+    assert_includes error.message, "pod 'customer_io_richpush/fcm', :path => '../my_flutter/.ios/.symlinks/plugins/customer_io/ios'"
+  end
+
   def test_trunk_advice_for_cio_firebase_wrapper_core_does_not_add_cocoapods_firebase
     registrations['customer_io'] = PLUGIN
     targets = [pod_target('customer_io'),
