@@ -1,11 +1,3 @@
-# ------------- 
-# This code only used internally for Customer.io testing
-require 'open-uri'
-IO.copy_stream(URI.open('https://raw.githubusercontent.com/customerio/customerio-ios/main/scripts/cocoapods_override_sdk.rb'), "/tmp/override_cio_sdk.rb")
-load "/tmp/override_cio_sdk.rb"
-# end of internal Customer.io testing code
-# ------------- 
-
 # Uncomment this line to define a global platform for your project
 platform :ios, '15.0'
 
@@ -42,38 +34,23 @@ target 'Runner' do
   use_frameworks!
   use_modular_headers!
   
-  # Uncomment only 1 of the lines below to install a version of the iOS SDK
-  pod 'customer_io/fcm', :path => '.symlinks/plugins/customer_io/ios' # install podspec bundled with the plugin
-  pod 'customer_io/location', :path => '.symlinks/plugins/customer_io/ios' # install location subspec for testing
-  pod 'customer_io/geofence', :path => '.symlinks/plugins/customer_io/ios' # install geofence subspec for testing (pulls in location)
-  pod 'customer_io/liveactivities', :path => '.symlinks/plugins/customer_io/ios' # opt in to Live Activities
-
-  # install_non_production_ios_sdk_local_path(local_path: '~/code/customerio-ios/', is_app_extension: false, push_service: "fcm")
-  # install_non_production_ios_sdk_git_branch(branch_name: 'feature/wrappers-inline-support', is_app_extension: false, push_service: "fcm")
+  # The plugin's subspecs choose the optional native modules. The plugin gets customerio-ios from its Swift package
+  # (pinned to native_sdk_version in the plugin's pubspec.yaml) during `pod install`; no Customer.io pod is installed.
+  pod 'customer_io/fcm', :path => '.symlinks/plugins/customer_io/ios'
+  pod 'customer_io/location', :path => '.symlinks/plugins/customer_io/ios'
+  pod 'customer_io/geofence', :path => '.symlinks/plugins/customer_io/ios' # includes location
+  pod 'customer_io/liveactivities', :path => '.symlinks/plugins/customer_io/ios'
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 end
 
 target 'NotificationServiceExtension' do
   use_frameworks!
-  # Ideally, installing non-production SDK to main target should be enough
-  # We may not need to install non-production SDK to app extension separately
-  pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios' # install podspec bundled with the plugin
-  # install_non_production_ios_sdk_local_path(local_path: '~/code/customerio-ios/', is_app_extension: true, push_service: "fcm")
-  # install_non_production_ios_sdk_git_branch(branch_name: 'feature/wrappers-inline-support', is_app_extension: true, push_service: "fcm")
+  pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios'
 end
 
-# Live Activities Widget Extension: renders the built-in SDK templates plus the app-owned custom
-# one. The widget links the attributes + templates pods directly; it does not inherit the Runner
-# target's pods.
-target 'LiveActivityWidget' do
-  use_frameworks!
-  # A widget extension cannot link the Flutter plugin pod, so it names the rendering pods itself.
-  # Keep the version in step with pubspec.yaml's native_sdk_version.
-  %w[CustomerIOLiveActivitiesTemplates CustomerIOLiveActivitiesAttributes].each do |cio_pod|
-    pod cio_pod, '5.3.2'
-  end
-end
+# The LiveActivityWidget target has no pods: it links the LiveActivities_Attributes and LiveActivities_Templates products
+# of the customerio-ios Swift package (Up to Next Major Version from 5.0.0), added in Xcode.
 
 require File.expand_path(
   File.join('.symlinks', 'plugins', 'customer_io', 'ios', 'cocoapods_deployment_target'),

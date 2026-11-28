@@ -1,0 +1,277 @@
+# frozen_string_literal: true
+
+require 'json'
+
+module CustomerIO
+  # Gives the customer_io and customer_io_richpush pods customerio-ios as a Swift package, for apps whose pods CocoaPods
+  # installs: apps with Flutter's Swift Package Manager support turned off, add-to-app host apps (Flutter has no Swift
+  # Package Manager support for modules), and Notification Service Extensions set up with
+  # `pod 'customer_io_richpush/fcm'`. No Customer.io pod is installed: customerio-ios publishes only its Swift package
+  # after 5.3.1. Flutter's Swift Package Manager mode doesn't use this file; it builds ios/customer_io/Package.swift.
+  #
+  # Each podspec registers its pod here. The hook runs inside CocoaPods' installer:
+  # - before CocoaPods validates its targets, it refuses installs this plugin can't serve: customerio-ios's CocoaPods
+  #   pods, and the customer_io pod while Flutter already builds the plugin with Swift Package Manager;
+  # - after the Podfile's post_install and before CocoaPods writes the projects, it adds the customerio-ios package and
+  #   its products to each registered pod's Xcode target.
+  #
+  # Adapted from customerio-reactnative's ios/cocoapods_swift_packages.rb, without its React Native parts.
+  module SwiftPackages
+    CUSTOMERIO_IOS_URL = 'https://github.com/customerio/customerio-ios.git'
+    # Swift packages build their modules into the shared products folder, ${BUILD_DIR}/<configuration><platform>,
+    # which CocoaPods calls PODS_CONFIGURATION_BUILD_DIR. `flutter build ios` passes BUILD_DIR and not SYMROOT, so a
+    # SYMROOT-based path (React Native's) would point at another folder there.
+    SEARCH_PATH = '${PODS_CONFIGURATION_BUILD_DIR}'
+    STATIC_LIBRARY = 'com.apple.product-type.library.static'
+    # Pods customerio-ios published to CocoaPods trunk up to 5.3.1.
+    TRUNK_POD = /\A(CustomerIO[A-Za-z]*|CioFirebaseWrapper)\z/.freeze
+    PLUGIN_POD = 'customer_io'
+    POD_PATH = '.symlinks/plugins/customer_io/ios'
+    MIGRATION_GUIDE = 'https://github.com/customerio/customerio-flutter/blob/main/doc/migrate-5-to-6.md'
+    # customer_io subspecs and the android/gradle.properties keys that turn the same modules on in Swift Package
+    # Manager mode (ios/customer_io/Package.swift reads them).
+    GRADLE_SWITCHES = {
+      'location' => 'customerio_location_enabled',
+      'geofence' => 'customerio_geofence_enabled',
+      'liveactivities' => 'customerio_live_activities_enabled',
+    }.freeze
+
+    @registrations = {}
+
+    class << self
+      attr_reader :registrations
+
+      # Called from a podspec.
+      # - version: the customerio-ios version, pinned exactly (pubspec.yaml's native_sdk_version)
+      # - products: customerio-ios products the pod always links
+      # - subspecs: subspec name => customerio-ios products it adds
+      def register(spec, version:, products:, subspecs: {})
+        @registrations[spec.name] = { version: version, products: products, subspecs: subspecs }
+        install_hook
+      end
+
+      def install_hook
+        return unless defined?(::Pod::Installer)
+        return if ::Pod::Installer.ancestors.include?(InstallerHook)
+        return unless ::Pod::Installer.private_method_defined?(:validate_targets) &&
+                      ::Pod::Installer.private_method_defined?(:run_podfile_post_install_hooks)
+
+        ::Pod::Installer.prepend(InstallerHook)
+      end
+
+      def refuse_unsupported_pods!(installer)
+        refuse_trunk_pods!(installer)
+        refuse_plugin_pod_in_swift_package_manager_mode!(installer)
+      end
+
+      # Once per install.
+      def apply!(installer)
+        return if @applied_to.equal?(installer)
+
+        @applied_to = installer
+        refuse_unsupported_pods!(installer)
+        # With `incremental_installation`, CocoaPods regenerates only the targets whose inputs changed and keeps the
+        # others as written last time. The podspecs put everything that decides the packages (the pin and the
+        # subspecs) into the spec, so a kept target already has the right packages and build settings.
+        regenerated = installer.respond_to?(:generated_pod_targets) && installer.generated_pod_targets
+        regenerated &&= regenerated.map(&:label)
+        flattened = []
+        registrations.each do |pod_name, registration|
+          pod_targets = installer.pod_targets.select { |t| t.pod_name == pod_name }
+          # Two static variants (app targets naming different subspecs) built into one shared folder would write the
+          # same module map, Swift header and module, so each then stays in its own folder.
+          flatten = pod_targets.count(&:build_as_static_library?) == 1
+          pod_targets.each do |pod_target|
+            if regenerated && !regenerated.include?(pod_target.label)
+              flattened << pod_target if flatten && pod_target.build_as_static_library?
+              next
+            end
+
+            native_target = native_target_for(installer, pod_target)
+            unless native_target.respond_to?(:package_product_dependencies)
+              raise Pod::Informative, "#{pod_name}: couldn't find the Xcode target `#{pod_target.label}` in the " \
+                                      'generated Pods projects to add customerio-ios to. Please report this with ' \
+                                      'your Podfile: https://github.com/customerio/customerio-flutter/issues'
+            end
+            link_package(native_target, registration[:version], products_for(pod_target, registration))
+            if flatten && native_target.product_type == STATIC_LIBRARY
+              native_target.build_configurations.each do |config|
+                config.build_settings['CONFIGURATION_BUILD_DIR'] = '${PODS_CONFIGURATION_BUILD_DIR}'
+              end
+              flattened << pod_target
+            else
+              native_target.build_configurations.each do |config|
+                paths = Array(config.build_settings['SWIFT_INCLUDE_PATHS'] || '$(inherited)').flat_map(&:split)
+                config.build_settings['SWIFT_INCLUDE_PATHS'] = (paths + [SEARCH_PATH]).uniq
+              end
+            end
+          end
+        end
+        rewrite_module_map_paths(installer, flattened) unless flattened.empty?
+      end
+
+      # Per pod target: two app targets naming different subspecs get separate variants of the pod.
+      def products_for(pod_target, registration)
+        subspecs = pod_target.specs.map { |spec| spec.name.split('/', 2)[1] }.compact.uniq
+        (registration[:products] + subspecs.flat_map { |s| registration[:subspecs].fetch(s, []) }).uniq
+      end
+
+      def refuse_trunk_pods!(installer)
+        trunk = installer.pod_targets.map(&:pod_name).uniq.grep(TRUNK_POD).sort
+        return if trunk.empty?
+
+        raise Pod::Informative, <<~MSG
+          customer_io gets customerio-ios from its Swift package, so it can't be installed together with these pods from customerio-ios's CocoaPods releases: #{trunk.join(', ')}.
+          Remove the Podfile lines that add them, then run `pod install` again:
+          - App target: remove any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line. The customer_io pod links customerio-ios itself (Location, LocationGeofence and LiveActivities through its `location`, `geofence` and `liveactivities` subspecs).
+          - Notification Service Extension: use `pod 'customer_io_richpush/fcm', :path => '#{POD_PATH}'`.
+          - Live Activity widget: remove `pod 'CustomerIOLiveActivitiesAttributes'` and `pod 'CustomerIOLiveActivitiesTemplates'` (and the widget's `target` block if nothing else is left in it). In Xcode, select your project, open Package Dependencies, click +, enter #{CUSTOMERIO_IOS_URL}, choose "Up to Next Major Version" from #{widget_minimum_version}, and add the LiveActivities_Attributes and LiveActivities_Templates products to the widget target.
+          Migration guide: #{MIGRATION_GUIDE}
+        MSG
+      end
+
+      # In Swift Package Manager mode Flutter links the plugin from ios/customer_io/Package.swift and its podhelper
+      # leaves `pod 'customer_io'` out, so a customer_io pod here comes from Podfile lines and would be a second copy.
+      def refuse_plugin_pod_in_swift_package_manager_mode!(installer)
+        return unless flutter_swift_package_manager_enabled?(installation_root(installer))
+
+        pod_targets = installer.pod_targets.select { |t| t.pod_name == PLUGIN_POD }
+        return if pod_targets.empty?
+
+        names = pod_targets.flat_map { |t| t.specs.map(&:name) }.uniq.sort
+        subspecs = names.map { |name| name.split('/', 2)[1] }.compact
+        keys = GRADLE_SWITCHES.select { |subspec, _| subspecs.include?(subspec) }.values
+        keys_text =
+          if keys.empty?
+            ''
+          else
+            "To keep the modules those lines turned on, add these lines to android/gradle.properties (in Swift Package " \
+              "Manager mode they control iOS too):\n#{keys.map { |key| "  #{key}=true" }.join("\n")}\n"
+          end
+
+        raise Pod::Informative, <<~MSG
+          Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package. The Podfile also installs it as a pod (#{names.join(', ')}), which would add a second copy.
+          Remove the `pod 'customer_io...'` lines from ios/Podfile (keep `pod 'customer_io_richpush/fcm'` in a Notification Service Extension if you have one), then build again.
+          #{keys_text}To keep building the plugin with CocoaPods instead, turn Swift Package Manager off for this app: in pubspec.yaml, set `enable-swift-package-manager: false` under `flutter:` > `config:`, then run `flutter pub get` before `pod install`.
+          Migration guide: #{MIGRATION_GUIDE}
+        MSG
+      end
+
+      # The `.flutter-plugins-dependencies` file next to the iOS folder records whether Flutter builds this app's plugins
+      # with Swift Package Manager; Flutter's podhelper reads the same field. Add-to-app modules and host apps record
+      # false or have no such file.
+      def flutter_swift_package_manager_enabled?(installation_root)
+        path = File.join(installation_root.to_s, '..', '.flutter-plugins-dependencies')
+        return false unless File.file?(path)
+
+        dependencies = JSON.parse(File.read(path))
+        enabled = dependencies.is_a?(Hash) && dependencies['swift_package_manager_enabled']
+        enabled.is_a?(Hash) && enabled['ios'] == true
+      rescue JSON::ParserError
+        false
+      end
+
+      private
+
+      def widget_minimum_version
+        version = registrations.values.map { |r| r[:version] }.compact.first.to_s
+        major = version[/\A\d+/] || '5'
+        "#{major}.0.0"
+      end
+
+      def installation_root(installer)
+        return installer.config.installation_root if installer.respond_to?(:config)
+
+        Pod::Config.instance.installation_root
+      end
+
+      # The pod target's Xcode target, in the main Pods project or a generate_multiple_pod_projects sub-project.
+      def native_target_for(installer, pod_target)
+        results = installer.target_installation_results&.pod_target_installation_results
+        result = results && results[pod_target.label]
+        return result.native_target if result
+
+        ([installer.pods_project] + Array(installer.pod_target_subprojects)).compact.each do |project|
+          target = project.targets.find { |t| t.name == pod_target.label }
+          return target if target
+        end
+        nil
+      end
+
+      def link_package(native_target, version, products)
+        project = native_target.project
+        package = project.root_object.package_references.find do |p|
+          p.respond_to?(:repositoryURL) && p.repositoryURL == CUSTOMERIO_IOS_URL
+        end
+        unless package
+          package = new_object(project, Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
+          package.repositoryURL = CUSTOMERIO_IOS_URL
+          project.root_object.package_references << package
+        end
+        package.requirement = { 'kind' => 'exactVersion', 'version' => version }
+
+        native_target.package_product_dependencies
+                     .select { |d| d.package == package && !products.include?(d.product_name) }
+                     .each { |d| native_target.package_product_dependencies.delete(d) }
+        products.each do |product|
+          next if native_target.package_product_dependencies.any? { |d| d.package == package && d.product_name == product }
+
+          dependency = new_object(project, Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+          dependency.package = package
+          dependency.product_name = product
+          native_target.package_product_dependencies << dependency
+        end
+      end
+
+      # CocoaPods' ID generator can hand out an ID already in use during post_install; probe for a free one.
+      def new_object(project, klass)
+        uuid = project.generate_uuid
+        uuid = project.generate_uuid while project.objects_by_uuid.key?(uuid)
+        object = klass.new(project, uuid)
+        object.initialize_defaults
+        object
+      end
+
+      # A static-library pod built into the shared products folder leaves its module map at `<module>.modulemap`
+      # instead of `<label>/<module>.modulemap`; point the app targets' flags there. Edits the in-memory xcconfigs,
+      # as React Native's own Swift package support does, because a later post_install step may save the same objects.
+      def rewrite_module_map_paths(installer, pod_targets)
+        installer.aggregate_targets.each do |aggregate_target|
+          aggregate_target.xcconfigs.each do |config_name, config_file|
+            changed = false
+            %w[OTHER_CFLAGS OTHER_SWIFT_FLAGS].each do |key|
+              value = config_file.attributes[key]
+              next unless value
+
+              updated = pod_targets.reduce(value) do |acc, t|
+                acc.gsub("${PODS_CONFIGURATION_BUILD_DIR}/#{t.label}/#{t.product_module_name}.modulemap",
+                         "${PODS_CONFIGURATION_BUILD_DIR}/#{t.product_module_name}.modulemap")
+              end
+              next if updated == value
+
+              config_file.attributes[key] = updated
+              changed = true
+            end
+            config_file.save_as(aggregate_target.xcconfig_path(config_name)) if changed
+          end
+        end
+      end
+    end
+
+    module InstallerHook
+      private
+
+      # CocoaPods' own checks would otherwise reject some trunk pods first (CioFirebaseWrapper defines no module map),
+      # with a message that says nothing about what replaces them.
+      def validate_targets
+        CustomerIO::SwiftPackages.refuse_unsupported_pods!(self)
+        super
+      end
+
+      def run_podfile_post_install_hooks
+        super
+        CustomerIO::SwiftPackages.apply!(self)
+      end
+    end
+  end
+end

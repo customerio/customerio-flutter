@@ -2,11 +2,17 @@
 # To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
 # Run `pod lib lint customer_io.podspec` to validate before publishing.
 #
+# For apps whose pods CocoaPods installs: Swift Package Manager turned off, or an add-to-app host app. Flutter's Swift
+# Package Manager mode uses customer_io/Package.swift instead. Either way the native SDK comes from customerio-ios's
+# Swift package on GitHub, pinned to native_sdk_version: cocoapods_swift_packages.rb adds the package to this pod's
+# Xcode target during `pod install`. No Customer.io pod is installed.
+#
 require 'yaml'
+require_relative 'cocoapods_swift_packages'
 
-podspec_config = YAML.load_file('../pubspec.yaml')
+podspec_config = YAML.load_file(File.join(__dir__, '..', 'pubspec.yaml'))
 # The native_sdk_version is the version of iOS native SDK that the Flutter plugin is compatible with.
-native_sdk_version = podspec_config['flutter']['plugin']['platforms']['ios']['native_sdk_version']
+native_sdk_version = podspec_config['flutter']['plugin']['platforms']['ios']['native_sdk_version'].to_s
 
 Pod::Spec.new do |s|
   s.name        = podspec_config['name']
@@ -20,50 +26,48 @@ Pod::Spec.new do |s|
   s.dependency 'Flutter'
   s.platform = :ios, '15.0'
 
-  # Native SDK dependencies that are required for the Flutter plugin to work.
-  s.dependency "CustomerIO/DataPipelines", native_sdk_version
-  s.dependency "CustomerIO/MessagingInApp", native_sdk_version
-  # Visual Notification Inbox UI components.
-  s.dependency "CustomerIO/MessagingInbox", native_sdk_version
-
-  # If we do not specify a default_subspec, then *all* dependencies inside of *all* the subspecs will be downloaded by cocoapods.
-  # We want customers to opt into push dependencies especially because the FCM subpsec downloads Firebase dependencies.
-  # APN customers should not install Firebase dependencies at all.
+  # The default subspec links no extra modules. Subspecs are how a Podfile turns optional modules on, e.g.
+  #   pod 'customer_io/location', :path => '.symlinks/plugins/customer_io/ios'
+  # (android/gradle.properties does the same in Swift Package Manager mode).
   s.default_subspec = "nopush"
 
+  # Kept so existing Podfiles install unchanged. The plugin always links MessagingPushFCM and CioFirebaseWrapper, as in
+  # Swift Package Manager mode; CioFirebaseWrapper finds FirebaseMessaging at runtime and links no Firebase itself.
   s.subspec 'nopush' do |ss|
-    # This is the default subspec designed to not install any push dependencies. Customer should choose APN or FCM.
-    # The SDK at runtime currently requires the MessagingPush module so we do include it here.
-    ss.dependency "CustomerIO/MessagingPush", native_sdk_version
   end
 
-  # Note: Subspecs inherit all dependencies specified the parent spec (this file).
+  # FCM. FirebaseMessaging is Google's pod (FlutterFire's firebase_messaging installs the same one), required here as
+  # customerio-ios's CioFirebaseWrapper pod did, so apps that got it this way keep it.
   s.subspec 'fcm' do |ss|
-    ss.dependency "CustomerIO/MessagingPushFCM", native_sdk_version
-    ss.dependency "CioFirebaseWrapper", native_sdk_version
+    ss.dependency "FirebaseMessaging", ">= 8.7.0", "< 14.0.0"
   end
 
-  # Location module is optional - customers must opt in by adding this subspec.
+  # Optional modules, opt in by adding the subspec. Each adds customerio-ios products (see register below); the
+  # plugin's Swift is guarded by `#if canImport(...)`, so it compiles to no-ops without them.
+  # Geofence includes Location, since geofence reacts to location fixes published by it.
   s.subspec 'location' do |ss|
-    ss.dependency "CustomerIO/Location", native_sdk_version
   end
 
-  # Geofence module is optional - customers must opt in by adding this subspec.
-  # It pulls in Location transitively (CustomerIO/LocationGeofence depends on it).
   s.subspec 'geofence' do |ss|
-    ss.dependency "CustomerIO/LocationGeofence", native_sdk_version
   end
 
-  # Live Activities are optional - customers must opt in by adding this subspec. Kept out of the
-  # parent spec on purpose: the Templates pod ships SwiftUI widget UI, which is dead weight for the
-  # majority of apps that never run a Live Activity. The plugin's Swift is guarded by
-  # `#if canImport(CioLiveActivities)`, so it compiles to no-ops when this subspec is absent.
-  # NOTE: requires native_sdk_version to include Live Activities (>= the LA release).
+  # Live Activities. Kept out of the default on purpose: the Templates product ships SwiftUI widget UI, which is dead
+  # weight for the majority of apps that never run a Live Activity.
   s.subspec 'liveactivities' do |ss|
-    ss.dependency "CustomerIO/LiveActivities", native_sdk_version
-    ss.dependency "CustomerIO/LiveActivitiesTemplates", native_sdk_version
   end
 
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+  # CUSTOMERIO_IOS_VERSION records the pin in the spec, so CocoaPods' incremental installation regenerates the target
+  # (and its package) when native_sdk_version changes.
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CUSTOMERIO_IOS_VERSION' => native_sdk_version }
   s.swift_version = '5.0'
+
+  CustomerIO::SwiftPackages.register(s,
+    version: native_sdk_version,
+    products: %w[DataPipelines MessagingInApp MessagingInbox MessagingPushFCM CioFirebaseWrapper],
+    subspecs: {
+      'location' => %w[Location],
+      'geofence' => %w[Location LocationGeofence],
+      'liveactivities' => %w[LiveActivities LiveActivities_Attributes LiveActivities_Templates],
+    }
+  )
 end

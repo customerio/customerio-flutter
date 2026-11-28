@@ -1,0 +1,114 @@
+# Upgrade from 5.x to 6.0.0 (iOS)
+
+## What changed
+
+The Customer.io iOS SDK (customerio-ios) no longer publishes CocoaPods pods: 5.3.1 is the last version on CocoaPods
+trunk. New versions ship only as a Swift package on GitHub. From 6.0.0, the plugin gets the iOS SDK from that Swift
+package in both of Flutter's iOS install paths:
+
+- **Swift Package Manager** (on by default in the Flutter versions this plugin supports): unchanged. Flutter builds the plugin from its
+  `Package.swift`, which pulls customerio-ios from GitHub.
+- **CocoaPods** (Swift Package Manager turned off, or an add-to-app host app): the `customer_io` and
+  `customer_io_richpush` pods stay, but they no longer depend on any Customer.io pod. During `pod install`, they add the
+  customerio-ios Swift package to their own Xcode targets in the Pods project, and Xcode fetches it from GitHub when it
+  builds.
+
+6.0.0 uses native iOS SDK 5.3.2. Dart code, `AppDelegate` code, and Android need no changes.
+
+## What you need to change
+
+Find your setup below. Most apps change nothing.
+
+| Your setup | What to do |
+| --- | --- |
+| Swift Package Manager on, no `customer_io` lines in `ios/Podfile` | Nothing. |
+| CocoaPods: `pod 'customer_io/...'` lines in the app target, Swift Package Manager off | Nothing. Run `pod install`; it removes the old Customer.io pods from `Podfile.lock` on its own. |
+| Notification Service Extension with `pod 'customer_io_richpush/fcm'` | Nothing. It works whether or not the app uses Swift Package Manager. |
+| Swift Package Manager on, but `ios/Podfile` still has `pod 'customer_io/...'` lines | Remove those lines (see [below](#swift-package-manager-on-with-customer_io-pod-lines)). |
+| Live Activity widget with `pod 'CustomerIOLiveActivitiesTemplates'` / `pod 'CustomerIOLiveActivitiesAttributes'` | Replace them with the Swift package (see [below](#live-activity-widget)). |
+| Any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `location`, `geofence` and `liveactivities` subspecs for optional modules. |
+| A customerio-ios Swift package you added in Xcode (for a widget or extension) with an exact version | Change it to "Up to Next Major Version" from 5.0.0 (see [below](#exact-customerio-ios-versions-in-your-xcode-project)). |
+
+`pod install` stops with a message that names the lines to remove whenever it finds one of the cases that need a change.
+
+### Builds need github.com
+
+Xcode now downloads customerio-ios and its dependencies (cdp-analytics-swift, swift-eventsource and jist) from GitHub,
+in the CocoaPods path too. If your CI can't reach github.com, allow it or mirror those repositories.
+
+## Upgrade steps
+
+1. Update the version in `pubspec.yaml`, then run `flutter pub get`:
+
+   ```yaml
+   dependencies:
+     customer_io: ^6.0.0
+   ```
+
+2. Make the changes from the table above that apply to your app.
+
+3. If you use CocoaPods, run `pod install` in `ios/` (or let `flutter build ios` run it). You don't need
+   `pod update` or `pod repo update` for Customer.io.
+
+4. Build your app.
+
+### Swift Package Manager on, with `customer_io` pod lines
+
+With Swift Package Manager on, Flutter already builds the plugin from its Swift package, and its podhelper leaves
+`pod 'customer_io'` out of the Podfile. Lines you added for CocoaPods (from the CocoaPods setup steps) would install a
+second copy, so `pod install` stops with:
+
+```
+Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package.
+```
+
+Remove the `pod 'customer_io/...'` lines from the app target in `ios/Podfile`. Keep `pod 'customer_io_richpush/fcm'` in
+your Notification Service Extension if you have it. For each subspec you used, add its key to `android/gradle.properties`,
+which controls the iOS modules in Swift Package Manager mode:
+
+| Subspec | `android/gradle.properties` |
+| --- | --- |
+| `location` | `customerio_location_enabled=true` |
+| `geofence` | `customerio_geofence_enabled=true` |
+| `liveactivities` | `customerio_live_activities_enabled=true` |
+
+To keep building with CocoaPods instead, turn Swift Package Manager off for the app in `pubspec.yaml`, then run
+`flutter pub get`:
+
+```yaml
+flutter:
+  config:
+    enable-swift-package-manager: false
+```
+
+This per-app setting also covers CI machines, unlike `flutter config --no-enable-swift-package-manager`, which changes
+only the machine you run it on.
+
+### Live Activity widget
+
+The two widget pods exist on CocoaPods only up to 5.3.1. A widget that keeps them stays on 5.3.1 while the app moves
+on, and a later change to the Live Activity types would break it without any error, so `pod install` stops while they're
+in the Podfile.
+
+1. In `ios/Podfile`, remove `pod 'CustomerIOLiveActivitiesTemplates'` and `pod 'CustomerIOLiveActivitiesAttributes'`,
+   and the widget's `target` block if nothing else is left in it.
+2. Open `ios/Runner.xcworkspace` in Xcode, select your project, and open **Package Dependencies**.
+3. Click **+**, enter `https://github.com/customerio/customerio-ios.git`, choose **Up to Next Major Version** from
+   `5.0.0`, and click **Add Package**.
+4. Add the **LiveActivities_Attributes** and **LiveActivities_Templates** products to your widget target.
+5. Run `pod install`. CocoaPods removes its integration from the widget target.
+
+Your widget's Swift code doesn't change: it still imports `CioLiveActivities_Templates` and
+`CioLiveActivities_Attributes`.
+
+### Exact customerio-ios versions in your Xcode project
+
+If your Xcode project adds customerio-ios itself (usually for a widget) with **Exact Version**, every plugin release that
+moves the native SDK makes Xcode fail with:
+
+```
+Dependencies could not be resolved because root depends on 'customerio-ios' 5.3.2 and root depends on 'customerio-ios' 5.3.1.
+```
+
+Change the requirement to **Up to Next Major Version** from `5.0.0` in **Package Dependencies**. Xcode then resolves the
+version the plugin pins.

@@ -2,15 +2,21 @@
 # To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
 # Run `pod lib lint customer_io_richpush.podspec` to validate before publishing.
 #
+# Used by customers to link the native push module into their Notification Service Extension (NSE) target for rich push:
+#   target 'NotificationServiceExtension' do
+#     pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios'
+#   end
+# It works whether or not the app itself uses Swift Package Manager. The module comes from customerio-ios's Swift
+# package on GitHub, pinned to native_sdk_version: cocoapods_swift_packages.rb adds the package to this pod's Xcode
+# target during `pod install`. No Customer.io pod is installed.
+#
 require 'yaml'
+require_relative 'cocoapods_swift_packages'
 
-podspec_config = YAML.load_file('../pubspec.yaml')
+podspec_config = YAML.load_file(File.join(__dir__, '..', 'pubspec.yaml'))
 # The native_sdk_version is the version of iOS native SDK that the Flutter plugin is compatible with.
-native_sdk_version = podspec_config['flutter']['plugin']['platforms']['ios']['native_sdk_version']
+native_sdk_version = podspec_config['flutter']['plugin']['platforms']['ios']['native_sdk_version'].to_s
 
-# Used by customers to install native iOS dependencies inside their Notification Service Extension (NSE) target to setup rich push.
-# Note: We need a unique podspec for rich push because the other podspecs in this project install too many dependencies that should not be installed inside of a NSE target.
-# We need this podspec which installs minimal dependencies that are only included in the NSE target.
 Pod::Spec.new do |s|
   s.name        = "customer_io_richpush"
   s.version     = podspec_config['version']
@@ -19,18 +25,26 @@ Pod::Spec.new do |s|
   s.license     = { :file => '../LICENSE' }
   s.author      = { "CustomerIO Team" => "win@customer.io" }
   s.source      = { :path => '.' }
-  s.source_files = 'customer_io/Sources/customer_io/**/*'
-  s.dependency 'Flutter'
   s.platform = :ios, '15.0'
 
-  # Careful when declaring dependencies here. All dependencies will be included in the App Extension target in Xcode, not the host iOS app.
-  # s.dependency "X", "X"
+  # A static pod passes its Swift package products on to the extension that links it. A dynamic framework built from
+  # the one placeholder file below would contain none of customerio-ios (React Native's CocoaPods path hit exactly that).
+  s.static_framework = true
 
-  # Subspecs allow customers to choose between multiple options of what type of version of this rich push package they would like to install.
+  # `pod 'customer_io_richpush'` alone installs `fcm` too. The source file sits in the subspec because CocoaPods leaves
+  # the root spec's own files out when a Podfile names only a subspec, and CocoaPods creates an Xcode target (which the
+  # Swift package is added to) only for a pod with sources.
+  s.default_subspec = 'fcm'
   s.subspec 'fcm' do |ss|
-    ss.dependency "CustomerIO/MessagingPushFCM", native_sdk_version
+    ss.source_files = 'customer_io_richpush/*.{h,m}'
   end
 
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
-  s.swift_version = '5.0'
+  # CUSTOMERIO_IOS_VERSION records the pin in the spec, so CocoaPods' incremental installation regenerates the target
+  # (and its package) when native_sdk_version changes.
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CUSTOMERIO_IOS_VERSION' => native_sdk_version }
+
+  CustomerIO::SwiftPackages.register(s,
+    version: native_sdk_version,
+    products: %w[MessagingPushFCM]
+  )
 end
