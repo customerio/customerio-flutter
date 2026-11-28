@@ -16,9 +16,19 @@ begin
   COCOAPODS_LOADED = true
 rescue LoadError, Gem::LoadError
   COCOAPODS_LOADED = false
-  # The module only needs this from CocoaPods.
+  # The module only needs these from CocoaPods.
   module Pod
     class Informative < StandardError; end
+
+    module UI
+      def self.warnings
+        @warnings ||= []
+      end
+
+      def self.warn(message)
+        warnings << message
+      end
+    end
   end
 end
 require_relative '../ios/cocoapods_swift_packages'
@@ -31,9 +41,17 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
   FCM_PRODUCTS = %w[CioFirebaseWrapper MessagingPushFCM].freeze
 
   Spec = Struct.new(:name)
-  PodTarget = Struct.new(:pod_name, :label, :specs, :product_module_name, :static) do
+  PodTarget = Struct.new(:pod_name, :label, :specs, :product_module_name, :static, :dependencies, :sources) do
     def build_as_static_library?
       static
+    end
+
+    def should_build?
+      sources
+    end
+
+    def recursive_dependent_targets
+      Array(dependencies).flat_map { |t| [t] + t.recursive_dependent_targets }
     end
   end
   InstallationResult = Struct.new(:native_target)
@@ -110,8 +128,11 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     path
   end
 
-  def pod_target(label, specs = %w[customer_io customer_io/nopush], pod_name: 'customer_io', static: true)
-    PodTarget.new(pod_name, label, specs.map { |s| Spec.new(s) }, pod_name, static)
+  # customer_io's sources are in its root spec, which CocoaPods leaves out when only subspecs are named;
+  # customer_io_richpush's are in its `fcm` subspec.
+  def pod_target(label, specs = %w[customer_io customer_io/nopush], pod_name: 'customer_io', static: true, dependencies: [])
+    sources = pod_name != 'customer_io' || specs.include?('customer_io')
+    PodTarget.new(pod_name, label, specs.map { |s| Spec.new(s) }, pod_name, static, dependencies, sources)
   end
 
   def packages(target)
@@ -381,18 +402,58 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project))
   end
 
+  # With the root pod the plugin would be built twice (and the extension's push product fails to link), so it's refused.
   def test_refuses_the_plugin_pod_when_flutter_uses_swift_package_manager
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true, 'macos' => false }))
-    specs = %w[customer_io/fcm customer_io/geofence customer_io/liveactivities]
+    specs = %w[customer_io customer_io/fcm customer_io/geofence customer_io/liveactivities customer_io/nopush]
     error = assert_raises(Pod::Informative) do
       CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io', specs)], project))
     end
     assert_includes error.message, 'Swift Package Manager is on for this app'
-    assert_includes error.message, '(customer_io/fcm, customer_io/geofence, customer_io/liveactivities)'
+    assert_includes error.message, '(customer_io, customer_io/fcm, customer_io/geofence, customer_io/liveactivities, customer_io/nopush)'
     assert_includes error.message, "  customerio_geofence_enabled=true\n  customerio_live_activities_enabled=true"
     refute_includes error.message, 'customerio_location_enabled'
     assert_includes error.message, 'pubspec.yaml has firebase_messaging'
     assert_includes error.message, 'enable-swift-package-manager: false'
+  end
+
+  # Subspec lines alone (the CocoaPods setup steps, left in after switching on Swift Package Manager) build nothing; 5.3.0
+  # built such apps, so they get a warning and the install goes on.
+  def test_warns_about_subspec_lines_when_flutter_uses_swift_package_manager
+    write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
+    Pod::UI.warnings.clear if Pod::UI.respond_to?(:warnings)
+    specs = %w[customer_io/fcm customer_io/location]
+    CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io', specs)], project))
+    warning = Pod::UI.warnings.last.to_s
+    assert_includes warning, "lines in ios/Podfile (customer_io/fcm, customer_io/location) don't change it"
+    assert_includes warning, '`customer_io/fcm` still installs FirebaseMessaging from CocoaPods'
+    assert_includes warning, '  customerio_location_enabled=true'
+  end
+
+  def test_a_pod_without_sources_is_left_alone
+    registrations['customer_io'] = PLUGIN
+    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', %w[customer_io/fcm])], project))
+  end
+
+  def test_the_plugin_pods_and_pods_that_import_them_build_the_active_architecture_in_debug
+    registrations['customer_io'] = PLUGIN
+    pods = project
+    plugin = framework(pods, 'customer_io')
+    registrant = framework(pods, 'FlutterPluginRegistrant')
+    other = framework(pods, 'Other')
+    [plugin, registrant, other].each do |t|
+      t.build_configurations.each { |c| c.build_settings['ONLY_ACTIVE_ARCH'] = 'NO' if c.name == 'Debug' }
+    end
+    plugin_target = pod_target('customer_io', static: false)
+    targets = [plugin_target,
+               pod_target('FlutterPluginRegistrant', %w[FlutterPluginRegistrant], pod_name: 'FlutterPluginRegistrant',
+                                                                                 static: false, dependencies: [plugin_target]),
+               pod_target('Other', %w[Other], pod_name: 'Other', static: false)]
+    CustomerIO::SwiftPackages.apply!(installer(targets, pods))
+    debug = ->(t) { t.build_configurations.find { |c| c.name == 'Debug' }.build_settings['ONLY_ACTIVE_ARCH'] }
+    release = ->(t) { t.build_configurations.find { |c| c.name == 'Release' }.build_settings['ONLY_ACTIVE_ARCH'] }
+    assert_equal %w[YES YES NO], [plugin, registrant, other].map(&debug)
+    assert_equal [nil, nil, nil], [plugin, registrant, other].map(&release)
   end
 
   def test_the_swift_package_manager_refusal_explains_installs_run_outside_the_ios_folder

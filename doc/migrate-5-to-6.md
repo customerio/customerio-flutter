@@ -23,8 +23,9 @@ Find your setup below. Most apps change nothing.
 | --- | --- |
 | Swift Package Manager on, no `customer_io` lines in `ios/Podfile` | Nothing. |
 | CocoaPods: `pod 'customer_io/...'` lines in the app target, Swift Package Manager off | Nothing. Run `pod install`; it removes the old Customer.io pods from `Podfile.lock` on its own. |
-| Notification Service Extension with `pod 'customer_io_richpush/fcm'` | Nothing. It works whether or not the app uses Swift Package Manager. |
+| Notification Service Extension with `pod 'customer_io_richpush/fcm'` | Make sure `NotificationService.swift` has `import UserNotifications` (see [below](#notification-service-extension)). The pod line stays, whether or not the app uses Swift Package Manager. |
 | Swift Package Manager on, but `ios/Podfile` still has `pod 'customer_io/...'` lines | Remove those lines (see [below](#swift-package-manager-on-with-customer_io-pod-lines)). |
+| An add-to-app module built with `flutter build ios-framework` | Embed the module with CocoaPods instead (see [below](#add-to-app-with-flutter-build-ios-framework)). |
 | Live Activity widget with `pod 'CustomerIOLiveActivitiesTemplates'` / `pod 'CustomerIOLiveActivitiesAttributes'` | Replace them with the Swift package (see [below](#live-activity-widget)). |
 | Any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `fcm`, `location`, `geofence` and `liveactivities` subspecs for those modules. |
 | `pod 'CioFirebaseWrapper/Core'`, with Firebase from Swift Package Manager | Remove it and turn on Swift Package Manager for the app. Don't add `customer_io/fcm`: it brings FirebaseMessaging from CocoaPods, a second copy of Firebase. |
@@ -66,18 +67,22 @@ in the CocoaPods path too. If your CI can't reach github.com, allow it or mirror
 ### Swift Package Manager on, with `customer_io` pod lines
 
 With Swift Package Manager on, Flutter already builds the plugin from its Swift package, and its podhelper leaves
-`pod 'customer_io'` out of the Podfile. Lines you added for CocoaPods (from the CocoaPods setup steps) would install a
-second copy, so `pod install` stops with:
+`pod 'customer_io'` out of the Podfile. Subspec lines you added for CocoaPods (from the CocoaPods setup steps) no longer
+change the plugin, so `pod install` warns about them and carries on. `customer_io/fcm` still installs FirebaseMessaging
+from CocoaPods, a second copy of Firebase next to FlutterFire's Swift package, as it did in 5.x.
+
+If the install also has the root `pod 'customer_io'` (a line without a subspec), the plugin would be built twice, so
+`pod install` stops with:
 
 ```
 Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package.
 ```
 
-If your Podfile has no `pod 'customer_io...'` line, you ran `pod install` from outside the `ios` folder (for example with
-`--project-directory=ios`): Flutter's podhelper then can't see the plugin's Swift package and adds the pod itself. Run
-`cd ios && pod install` instead, or let `flutter build ios` run it.
+If your Podfile has no `pod 'customer_io...'` line at all, you ran `pod install` from outside the `ios` folder (for
+example with `--project-directory=ios`): Flutter's podhelper then can't see the plugin's Swift package and adds the pod
+itself. Run `cd ios && pod install` instead, or let `flutter build ios` run it.
 
-Otherwise, remove the `pod 'customer_io/...'` lines from the app target in `ios/Podfile`. Keep
+In both cases, remove the `pod 'customer_io/...'` lines from the app target in `ios/Podfile`. Keep
 `pod 'customer_io_richpush/fcm'` in your Notification Service Extension if you have it. For each subspec you used, add its
 key to `android/gradle.properties`, which controls the iOS modules in Swift Package Manager mode:
 
@@ -102,6 +107,26 @@ flutter:
 
 This per-app setting also covers CI machines, unlike `flutter config --no-enable-swift-package-manager`, which changes
 only the machine you run it on.
+
+### Notification Service Extension
+
+The extension now gets the push module from customerio-ios's Swift package. Unlike the old CocoaPods pod, that module
+doesn't make the `UserNotifications` types visible to the file that imports it, so `NotificationService.swift` needs its
+own import (Xcode's extension template and the current setup guide already have it):
+
+```swift
+import CioMessagingPushFCM
+import UserNotifications
+```
+
+Without it, the build fails with `Cannot find type 'UNNotificationServiceExtension' in scope`.
+
+### Add-to-app with `flutter build ios-framework`
+
+`flutter build ios-framework` builds plugin pods with `xcodebuild` in legacy build locations, which Xcode doesn't allow
+for projects with Swift packages (`Packages are not supported when using legacy build locations`). Embed the Flutter module
+in your host app with CocoaPods instead (`install_all_flutter_pods` in the host's Podfile, Flutter's add-to-app option A);
+the plugin then installs as in any CocoaPods app.
 
 ### Live Activity widget
 

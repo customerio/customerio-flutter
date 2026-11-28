@@ -86,6 +86,9 @@ module CustomerIO
               flattened << pod_target if flatten && pod_target.build_as_static_library?
               next
             end
+            # Podfile lines that name only subspecs, with no root pod beside them (a Swift Package Manager app, where
+            # Flutter's podhelper leaves `pod 'customer_io'` out), give the pod no sources and no Xcode target.
+            next unless pod_target.should_build?
 
             native_target = native_target_for(installer, pod_target)
             unless native_target.respond_to?(:package_product_dependencies)
@@ -94,6 +97,7 @@ module CustomerIO
                                       'your Podfile: https://github.com/customerio/customerio-flutter/issues'
             end
             link_package(native_target, registration[:version], products_for(pod_target, registration))
+            build_active_architecture_only(native_target)
             if flatten && native_target.product_type == STATIC_LIBRARY
               native_target.build_configurations.each do |config|
                 config.build_settings['CONFIGURATION_BUILD_DIR'] = '${PODS_CONFIGURATION_BUILD_DIR}'
@@ -108,6 +112,12 @@ module CustomerIO
           end
         end
         rewrite_module_map_paths(installer, flattened) unless flattened.empty?
+        dependents_of_registered_pods(installer).each do |pod_target|
+          next if regenerated && !regenerated.include?(pod_target.label)
+
+          native_target = native_target_for(installer, pod_target)
+          build_active_architecture_only(native_target) if native_target
+        end
       end
 
       # Per pod target: two app targets naming different subspecs get separate variants of the pod.
@@ -142,6 +152,9 @@ module CustomerIO
 
         names = pod_targets.flat_map { |t| t.specs.map(&:name) }.uniq.sort
         subspecs = names.map { |name| name.split('/', 2)[1] }.compact
+        # Subspec lines alone give the pod no sources, so nothing is built twice; 5.3.0 built these apps, so they get a
+        # warning. With the root pod (`pod 'customer_io'`), the plugin would be built twice.
+        duplicate = pod_targets.any?(&:should_build?)
         keys = GRADLE_SWITCHES.select { |subspec, _| subspecs.include?(subspec) }.values
         keys_text =
           if keys.empty?
@@ -167,6 +180,14 @@ module CustomerIO
               "(`cd ios && pod install`): run from elsewhere (for example with `--project-directory=ios`), Flutter's " \
               "podhelper adds the customer_io pod itself.\n"
           end
+
+        unless duplicate
+          firebase_text = subspecs.include?('fcm') ? ' `customer_io/fcm` still installs FirebaseMessaging from CocoaPods, a second copy next to FlutterFire\'s Swift package.' : ''
+          Pod::UI.warn("customer_io: Swift Package Manager is on for this app, so Flutter builds the plugin from its Swift " \
+                       "package, and the `pod 'customer_io/...'` lines in ios/Podfile (#{names.join(', ')}) don't change it." \
+                       "#{firebase_text} Remove them.\n#{keys_text}#{fcm_text}Migration guide: #{MIGRATION_GUIDE}")
+          return
+        end
 
         raise Pod::Informative, <<~MSG
           Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package. This install also has it as a pod (#{names.join(', ')}), which would add a second copy.
@@ -226,6 +247,23 @@ module CustomerIO
       def firebase_wrapper_core_only?(installer)
         specs = installer.pod_targets.select { |t| t.pod_name == 'CioFirebaseWrapper' }.flat_map { |t| t.specs.map(&:name) }
         specs.include?('CioFirebaseWrapper/Core') && !specs.include?('CioFirebaseWrapper/FirebaseMessaging')
+      end
+
+      # Swift package targets build only the active architecture in Debug, while Flutter's podhelper builds every pod for
+      # all simulator architectures (ONLY_ACTIVE_ARCH = NO). A pod that imports package modules (ours, and pods that
+      # import ours, such as FlutterPluginRegistrant in an add-to-app host) can only build the architecture the packages
+      # were built for. `flutter build` passes ARCHS on the command line; a Debug simulator build started in Xcode doesn't.
+      def build_active_architecture_only(native_target)
+        native_target.build_configurations.each do |config|
+          config.build_settings['ONLY_ACTIVE_ARCH'] = 'YES' if config.build_settings['ONLY_ACTIVE_ARCH'] == 'NO'
+        end
+      end
+
+      def dependents_of_registered_pods(installer)
+        installer.pod_targets.select do |pod_target|
+          !registrations.key?(pod_target.pod_name) &&
+            pod_target.recursive_dependent_targets.any? { |t| registrations.key?(t.pod_name) }
+        end
       end
 
       def widget_minimum_version

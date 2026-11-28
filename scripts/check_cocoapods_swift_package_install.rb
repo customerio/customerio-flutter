@@ -28,6 +28,12 @@ registrations.each do |pod, registration|
   subspecs = pods.select { |name| name.start_with?("#{pod}/") }.map { |name| name.split('/', 2)[1] }
   expected = (registration[:products] + subspecs.flat_map { |s| registration[:subspecs].fetch(s, []) }).uniq.sort
   target = project.targets.find { |t| t.name == pod }
+  # Subspec lines without the root pod (a Swift Package Manager app) give customer_io no sources, so CocoaPods makes no
+  # buildable target for it and nothing to link.
+  if pod == CustomerIO::SwiftPackages::PLUGIN_POD && !pods.include?(pod) && !target.respond_to?(:package_product_dependencies)
+    puts "#{pod} (#{subspecs.join(', ')}): nothing built (subspec lines only)"
+    next
+  end
   unless target.respond_to?(:package_product_dependencies)
     failures << "#{pod}: no Xcode target with package dependencies in the Pods project"
     next
