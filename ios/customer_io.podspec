@@ -26,25 +26,23 @@ Pod::Spec.new do |s|
   s.dependency 'Flutter'
   s.platform = :ios, '15.0'
 
-  # The default subspec links no extra modules. Subspecs are how a Podfile turns optional modules on, e.g.
-  #   pod 'customer_io/location', :path => '.symlinks/plugins/customer_io/ios'
-  # (android/gradle.properties does the same in Swift Package Manager mode).
+  # Subspecs choose the native modules, e.g. `pod 'customer_io/fcm', :path => '.symlinks/plugins/customer_io/ios'`.
+  # Each adds customerio-ios products (see register below). Without a default subspec, CocoaPods would install all of
+  # them; customers opt into push providers, especially FCM, which brings Firebase.
   s.default_subspec = "nopush"
 
-  # Kept so existing Podfiles install unchanged. The plugin always links MessagingPushFCM and CioFirebaseWrapper, as in
-  # Swift Package Manager mode; CioFirebaseWrapper finds FirebaseMessaging at runtime and links no Firebase itself.
+  # The default: no push provider. The plugin still needs the MessagingPush module at runtime.
   s.subspec 'nopush' do |ss|
   end
 
-  # FCM. FirebaseMessaging is Google's pod (FlutterFire's firebase_messaging installs the same one), required here as
-  # customerio-ios's CioFirebaseWrapper pod did, so apps that got it this way keep it.
+  # FCM: MessagingPushFCM and CioFirebaseWrapper, plus Google's FirebaseMessaging pod, which customerio-ios's
+  # CioFirebaseWrapper pod brought before (FlutterFire's firebase_messaging installs the same pod).
   s.subspec 'fcm' do |ss|
     ss.dependency "FirebaseMessaging", ">= 8.7.0", "< 14.0.0"
   end
 
-  # Optional modules, opt in by adding the subspec. Each adds customerio-ios products (see register below); the
-  # plugin's Swift is guarded by `#if canImport(...)`, so it compiles to no-ops without them.
-  # Geofence includes Location, since geofence reacts to location fixes published by it.
+  # Optional modules, opt in by adding the subspec. The plugin's Swift is guarded by `#if canImport(...)`, so it
+  # compiles to no-ops without them. Geofence includes Location, since geofence reacts to location fixes published by it.
   s.subspec 'location' do |ss|
   end
 
@@ -56,15 +54,15 @@ Pod::Spec.new do |s|
   s.subspec 'liveactivities' do |ss|
   end
 
-  # CUSTOMERIO_IOS_VERSION records the pin in the spec, so CocoaPods' incremental installation regenerates the target
-  # (and its package) when native_sdk_version changes.
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CUSTOMERIO_IOS_VERSION' => native_sdk_version }
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
   s.swift_version = '5.0'
 
   CustomerIO::SwiftPackages.register(s,
     version: native_sdk_version,
-    products: %w[DataPipelines MessagingInApp MessagingInbox MessagingPushFCM CioFirebaseWrapper],
+    products: %w[DataPipelines MessagingInApp MessagingInbox],
     subspecs: {
+      'nopush' => %w[MessagingPush],
+      'fcm' => %w[MessagingPushFCM CioFirebaseWrapper],
       'location' => %w[Location],
       'geofence' => %w[Location LocationGeofence],
       'liveactivities' => %w[LiveActivities LiveActivities_Attributes LiveActivities_Templates],

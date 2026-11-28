@@ -64,17 +64,7 @@ module CustomerIO
         refuse_plugin_pod_in_swift_package_manager_mode!(installer)
       end
 
-      # Once per install.
       def apply!(installer)
-        return if @applied_to.equal?(installer)
-
-        @applied_to = installer
-        refuse_unsupported_pods!(installer)
-        # With `incremental_installation`, CocoaPods regenerates only the targets whose inputs changed and keeps the
-        # others as written last time. The podspecs put everything that decides the packages (the pin and the
-        # subspecs) into the spec, so a kept target already has the right packages and build settings.
-        regenerated = installer.respond_to?(:generated_pod_targets) && installer.generated_pod_targets
-        regenerated &&= regenerated.map(&:label)
         flattened = []
         registrations.each do |pod_name, registration|
           pod_targets = installer.pod_targets.select { |t| t.pod_name == pod_name }
@@ -82,15 +72,10 @@ module CustomerIO
           # same module map, Swift header and module, so each then stays in its own folder.
           flatten = pod_targets.count(&:build_as_static_library?) == 1
           pod_targets.each do |pod_target|
-            if regenerated && !regenerated.include?(pod_target.label)
-              flattened << pod_target if flatten && pod_target.build_as_static_library?
-              next
-            end
-
             native_target = native_target_for(installer, pod_target)
             unless native_target.respond_to?(:package_product_dependencies)
               raise Pod::Informative, "#{pod_name}: couldn't find the Xcode target `#{pod_target.label}` in the " \
-                                      'generated Pods projects to add customerio-ios to. Please report this with ' \
+                                      'generated Pods project to add customerio-ios to. Please report this with ' \
                                       'your Podfile: https://github.com/customerio/customerio-flutter/issues'
             end
             link_package(native_target, registration[:version], products_for(pod_target, registration))
@@ -133,7 +118,8 @@ module CustomerIO
       # In Swift Package Manager mode Flutter links the plugin from ios/customer_io/Package.swift and its podhelper
       # leaves `pod 'customer_io'` out, so a customer_io pod here comes from Podfile lines and would be a second copy.
       def refuse_plugin_pod_in_swift_package_manager_mode!(installer)
-        return unless flutter_swift_package_manager_enabled?(installation_root(installer))
+        root = installation_root(installer)
+        return unless flutter_swift_package_manager_enabled?(root)
 
         pod_targets = installer.pod_targets.select { |t| t.pod_name == PLUGIN_POD }
         return if pod_targets.empty?
@@ -148,27 +134,38 @@ module CustomerIO
             "To keep the modules those lines turned on, add these lines to android/gradle.properties (in Swift Package " \
               "Manager mode they control iOS too):\n#{keys.map { |key| "  #{key}=true" }.join("\n")}\n"
           end
+        fcm_text =
+          if subspecs.include?('fcm')
+            "In Swift Package Manager mode FirebaseMessaging comes from FlutterFire, not from `customer_io/fcm`: make " \
+              "sure pubspec.yaml has firebase_messaging (a version with Swift Package Manager support).\n"
+          else
+            ''
+          end
+        # Flutter's podhelper looks for the plugin's Package.swift relative to the current folder, so from anywhere but
+        # the Podfile's folder it adds `pod 'customer_io'` itself.
+        cwd_text =
+          if File.realpath(Dir.pwd) == File.realpath(root.to_s)
+            ''
+          else
+            "If ios/Podfile has no `pod 'customer_io...'` line, run `pod install` from the ios folder instead " \
+              "(`cd ios && pod install`): run from elsewhere (for example with `--project-directory=ios`), Flutter's " \
+              "podhelper adds the customer_io pod itself.\n"
+          end
 
         raise Pod::Informative, <<~MSG
-          Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package. The Podfile also installs it as a pod (#{names.join(', ')}), which would add a second copy.
-          Remove the `pod 'customer_io...'` lines from ios/Podfile (keep `pod 'customer_io_richpush/fcm'` in a Notification Service Extension if you have one), then build again.
-          #{keys_text}To keep building the plugin with CocoaPods instead, turn Swift Package Manager off for this app: in pubspec.yaml, set `enable-swift-package-manager: false` under `flutter:` > `config:`, then run `flutter pub get` before `pod install`.
+          Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package. This install also has it as a pod (#{names.join(', ')}), which would add a second copy.
+          #{cwd_text}Remove the `pod 'customer_io...'` lines from ios/Podfile (keep `pod 'customer_io_richpush/fcm'` in a Notification Service Extension if you have one), then build again.
+          #{keys_text}#{fcm_text}To keep building the plugin with CocoaPods instead, turn Swift Package Manager off for this app: in pubspec.yaml, set `enable-swift-package-manager: false` under `flutter:` > `config:`, then run `flutter pub get` before `pod install`.
           Migration guide: #{MIGRATION_GUIDE}
         MSG
       end
 
       # The `.flutter-plugins-dependencies` file next to the iOS folder records whether Flutter builds this app's plugins
-      # with Swift Package Manager; Flutter's podhelper reads the same field. Add-to-app modules and host apps record
-      # false or have no such file.
+      # with Swift Package Manager; Flutter's podhelper reads the same field (and has already parsed the file by the
+      # time this runs). Add-to-app modules and host apps record false or have no such file.
       def flutter_swift_package_manager_enabled?(installation_root)
         path = File.join(installation_root.to_s, '..', '.flutter-plugins-dependencies')
-        return false unless File.file?(path)
-
-        dependencies = JSON.parse(File.read(path))
-        enabled = dependencies.is_a?(Hash) && dependencies['swift_package_manager_enabled']
-        enabled.is_a?(Hash) && enabled['ios'] == true
-      rescue JSON::ParserError
-        false
+        File.file?(path) && JSON.parse(File.read(path)).dig('swift_package_manager_enabled', 'ios') == true
       end
 
       private
@@ -185,17 +182,14 @@ module CustomerIO
         Pod::Config.instance.installation_root
       end
 
-      # The pod target's Xcode target, in the main Pods project or a generate_multiple_pod_projects sub-project.
+      # The pod target's Xcode target. (Flutter's podhelper doesn't support generate_multiple_pod_projects, so it's in
+      # the main Pods project.)
       def native_target_for(installer, pod_target)
         results = installer.target_installation_results&.pod_target_installation_results
         result = results && results[pod_target.label]
         return result.native_target if result
 
-        ([installer.pods_project] + Array(installer.pod_target_subprojects)).compact.each do |project|
-          target = project.targets.find { |t| t.name == pod_target.label }
-          return target if target
-        end
-        nil
+        installer.pods_project.targets.find { |t| t.name == pod_target.label }
       end
 
       def link_package(native_target, version, products)
@@ -233,27 +227,17 @@ module CustomerIO
       end
 
       # A static-library pod built into the shared products folder leaves its module map at `<module>.modulemap`
-      # instead of `<label>/<module>.modulemap`; point the app targets' flags there. Edits the in-memory xcconfigs,
-      # as React Native's own Swift package support does, because a later post_install step may save the same objects.
+      # instead of `<label>/<module>.modulemap`. Every xcconfig that points at the old path follows it: the app targets'
+      # and those of pods that depend on this one (FlutterPluginRegistrant in an add-to-app host). CocoaPods wrote them
+      # before post_install and doesn't write them again, and this runs after the Podfile's own post_install.
       def rewrite_module_map_paths(installer, pod_targets)
-        installer.aggregate_targets.each do |aggregate_target|
-          aggregate_target.xcconfigs.each do |config_name, config_file|
-            changed = false
-            %w[OTHER_CFLAGS OTHER_SWIFT_FLAGS].each do |key|
-              value = config_file.attributes[key]
-              next unless value
-
-              updated = pod_targets.reduce(value) do |acc, t|
-                acc.gsub("${PODS_CONFIGURATION_BUILD_DIR}/#{t.label}/#{t.product_module_name}.modulemap",
-                         "${PODS_CONFIGURATION_BUILD_DIR}/#{t.product_module_name}.modulemap")
-              end
-              next if updated == value
-
-              config_file.attributes[key] = updated
-              changed = true
-            end
-            config_file.save_as(aggregate_target.xcconfig_path(config_name)) if changed
+        Dir.glob(File.join(installer.sandbox.target_support_files_root.to_s, '*', '*.xcconfig')).each do |path|
+          text = File.read(path)
+          updated = pod_targets.reduce(text) do |acc, t|
+            acc.gsub("${PODS_CONFIGURATION_BUILD_DIR}/#{t.label}/#{t.product_module_name}.modulemap",
+                     "${PODS_CONFIGURATION_BUILD_DIR}/#{t.product_module_name}.modulemap")
           end
+          File.write(path, updated) unless updated == text
         end
       end
     end

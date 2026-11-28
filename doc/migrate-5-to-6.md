@@ -26,10 +26,12 @@ Find your setup below. Most apps change nothing.
 | Notification Service Extension with `pod 'customer_io_richpush/fcm'` | Nothing. It works whether or not the app uses Swift Package Manager. |
 | Swift Package Manager on, but `ios/Podfile` still has `pod 'customer_io/...'` lines | Remove those lines (see [below](#swift-package-manager-on-with-customer_io-pod-lines)). |
 | Live Activity widget with `pod 'CustomerIOLiveActivitiesTemplates'` / `pod 'CustomerIOLiveActivitiesAttributes'` | Replace them with the Swift package (see [below](#live-activity-widget)). |
-| Any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `location`, `geofence` and `liveactivities` subspecs for optional modules. |
+| Any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `fcm`, `location`, `geofence` and `liveactivities` subspecs for those modules. |
 | A customerio-ios Swift package you added in Xcode (for a widget or extension) with an exact version | Change it to "Up to Next Major Version" from 5.0.0 (see [below](#exact-customerio-ios-versions-in-your-xcode-project)). |
 
-`pod install` stops with a message that names the lines to remove whenever it finds one of the cases that need a change.
+When one of the plugin's pods (`customer_io` or `customer_io_richpush`) is in the install, `pod install` stops with a
+message that names the lines to change for each of these cases. An app with Swift Package Manager on whose Podfile has
+neither pod (for example, only the widget pods) gets no message, so check the table yourself.
 
 ### Builds need github.com
 
@@ -62,15 +64,23 @@ second copy, so `pod install` stops with:
 Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package.
 ```
 
-Remove the `pod 'customer_io/...'` lines from the app target in `ios/Podfile`. Keep `pod 'customer_io_richpush/fcm'` in
-your Notification Service Extension if you have it. For each subspec you used, add its key to `android/gradle.properties`,
-which controls the iOS modules in Swift Package Manager mode:
+If your Podfile has no `pod 'customer_io...'` line, you ran `pod install` from outside the `ios` folder (for example with
+`--project-directory=ios`): Flutter's podhelper then can't see the plugin's Swift package and adds the pod itself. Run
+`cd ios && pod install` instead, or let `flutter build ios` run it.
+
+Otherwise, remove the `pod 'customer_io/...'` lines from the app target in `ios/Podfile`. Keep
+`pod 'customer_io_richpush/fcm'` in your Notification Service Extension if you have it. For each subspec you used, add its
+key to `android/gradle.properties`, which controls the iOS modules in Swift Package Manager mode:
 
 | Subspec | `android/gradle.properties` |
 | --- | --- |
 | `location` | `customerio_location_enabled=true` |
 | `geofence` | `customerio_geofence_enabled=true` |
 | `liveactivities` | `customerio_live_activities_enabled=true` |
+
+If you used `customer_io/fcm`, it may have been where your app got `FirebaseMessaging`. In Swift Package Manager mode the
+app gets it from FlutterFire, so make sure `pubspec.yaml` has `firebase_core` and `firebase_messaging` in versions with
+Swift Package Manager support (`firebase_core: ^3.5.0` and `firebase_messaging: ^15.2.0` or newer).
 
 To keep building with CocoaPods instead, turn Swift Package Manager off for the app in `pubspec.yaml`, then run
 `flutter pub get`:
@@ -87,8 +97,9 @@ only the machine you run it on.
 ### Live Activity widget
 
 The two widget pods exist on CocoaPods only up to 5.3.1. A widget that keeps them stays on 5.3.1 while the app moves
-on, and a later change to the Live Activity types would break it without any error, so `pod install` stops while they're
-in the Podfile.
+on, and a later change to the Live Activity types would break it without any error. `pod install` stops while they're
+in the Podfile next to one of the plugin's pods; an app with Swift Package Manager on whose Podfile has only the widget
+pods gets no message, so make this change yourself.
 
 1. In `ios/Podfile`, remove `pod 'CustomerIOLiveActivitiesTemplates'` and `pod 'CustomerIOLiveActivitiesAttributes'`,
    and the widget's `target` block if nothing else is left in it.
