@@ -176,9 +176,8 @@ module CustomerIO
           if File.realpath(Dir.pwd) == File.realpath(root.to_s)
             ''
           else
-            "If ios/Podfile has no `pod 'customer_io...'` line, run `pod install` from the ios folder instead " \
-              "(`cd ios && pod install`): run from elsewhere (for example with `--project-directory=ios`), Flutter's " \
-              "podhelper adds the customer_io pod itself.\n"
+            "This `pod install` ran outside the ios folder, so Flutter's podhelper added the customer_io pod itself. " \
+              "Run it from the ios folder instead (`cd ios && pod install`), or let `flutter build ios` run it.\n"
           end
 
         unless duplicate
@@ -255,7 +254,9 @@ module CustomerIO
       # were built for. `flutter build` passes ARCHS on the command line; a Debug simulator build started in Xcode doesn't.
       def build_active_architecture_only(native_target)
         native_target.build_configurations.each do |config|
-          config.build_settings['ONLY_ACTIVE_ARCH'] = 'YES' if config.build_settings['ONLY_ACTIVE_ARCH'] == 'NO'
+          next unless config.type == :debug && config.build_settings['ONLY_ACTIVE_ARCH'] == 'NO'
+
+          config.build_settings['ONLY_ACTIVE_ARCH'] = 'YES'
         end
       end
 

@@ -441,8 +441,9 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     plugin = framework(pods, 'customer_io')
     registrant = framework(pods, 'FlutterPluginRegistrant')
     other = framework(pods, 'Other')
+    # A Podfile may also set Release to NO; that one stays.
     [plugin, registrant, other].each do |t|
-      t.build_configurations.each { |c| c.build_settings['ONLY_ACTIVE_ARCH'] = 'NO' if c.name == 'Debug' }
+      t.build_configurations.each { |c| c.build_settings['ONLY_ACTIVE_ARCH'] = 'NO' }
     end
     plugin_target = pod_target('customer_io', static: false)
     targets = [plugin_target,
@@ -453,13 +454,13 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     debug = ->(t) { t.build_configurations.find { |c| c.name == 'Debug' }.build_settings['ONLY_ACTIVE_ARCH'] }
     release = ->(t) { t.build_configurations.find { |c| c.name == 'Release' }.build_settings['ONLY_ACTIVE_ARCH'] }
     assert_equal %w[YES YES NO], [plugin, registrant, other].map(&debug)
-    assert_equal [nil, nil, nil], [plugin, registrant, other].map(&release)
+    assert_equal %w[NO NO NO], [plugin, registrant, other].map(&release)
   end
 
   def test_the_swift_package_manager_refusal_explains_installs_run_outside_the_ios_folder
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
     install = installer([pod_target('customer_io')], project)
-    hint = 'run `pod install` from the ios folder instead'
+    hint = 'Run it from the ios folder instead'
     error = Dir.chdir(@dir) { assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_unsupported_pods!(install) } }
     assert_includes error.message, hint
     error = Dir.chdir(@ios) { assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_unsupported_pods!(install) } }

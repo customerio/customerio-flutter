@@ -31,8 +31,9 @@ Find your setup below. Most apps change nothing.
 | `pod 'CioFirebaseWrapper/Core'`, with Firebase from Swift Package Manager | Remove it and turn on Swift Package Manager for the app. Don't add `customer_io/fcm`: it brings FirebaseMessaging from CocoaPods, a second copy of Firebase. |
 | A customerio-ios Swift package you added in Xcode (for a widget or extension) with an exact version | Change it to "Up to Next Major Version" from 5.0.0 (see [below](#exact-customerio-ios-versions-in-your-xcode-project)). |
 
-For the Podfile cases above, `pod install` stops with a message that names the lines to change, as long as one of the
-plugin's pods (`customer_io` or `customer_io_richpush`) is in the install. An app with Swift Package Manager on whose
+For the Podfile cases above, `pod install` stops with a message that names the lines to change (for leftover subspec
+lines in a Swift Package Manager app it warns instead), as long as one of the plugin's pods (`customer_io` or
+`customer_io_richpush`) is in the install. An app with Swift Package Manager on whose
 Podfile has neither pod (for example, only the widget pods) gets no message, so check the table yourself. Exact versions
 in your Xcode project show up as an Xcode package resolution error instead (see the last section).
 
@@ -78,11 +79,11 @@ If the install also has the root `pod 'customer_io'` (a line without a subspec),
 Swift Package Manager is on for this app, so Flutter already builds the customer_io plugin from its Swift package.
 ```
 
-If your Podfile has no `pod 'customer_io...'` line at all, you ran `pod install` from outside the `ios` folder (for
-example with `--project-directory=ios`): Flutter's podhelper then can't see the plugin's Swift package and adds the pod
-itself. Run `cd ios && pod install` instead, or let `flutter build ios` run it.
+If you ran `pod install` from outside the `ios` folder (for example with `--project-directory=ios`), Flutter's podhelper
+can't see the plugin's Swift package and adds the root pod itself, even when your Podfile has no `customer_io` line, and
+the message says so. Run `cd ios && pod install` instead, or let `flutter build ios` run it.
 
-In both cases, remove the `pod 'customer_io/...'` lines from the app target in `ios/Podfile`. Keep
+Either way, remove the `pod 'customer_io/...'` lines from the app target in `ios/Podfile`. Keep
 `pod 'customer_io_richpush/fcm'` in your Notification Service Extension if you have it. For each subspec you used, add its
 key to `android/gradle.properties`, which controls the iOS modules in Swift Package Manager mode:
 
