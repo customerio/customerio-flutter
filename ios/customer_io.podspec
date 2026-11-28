@@ -41,20 +41,27 @@ Pod::Spec.new do |s|
     ss.dependency "FirebaseMessaging", ">= 8.7.0", "< 14.0.0"
   end
 
-  # Optional modules, opt in by adding the subspec. The plugin's Swift is guarded by `#if canImport(...)`, so it
-  # compiles to no-ops without them. Geofence includes Location, since geofence reacts to location fixes published by it.
+  # Optional modules, opt in by adding the subspec. The plugin's Swift compiles each one's code only when its module
+  # can be imported and, outside Swift Package Manager, when its subspec's condition is set: every customerio-ios
+  # module builds into one shared folder, so a module another target (or an earlier build) put there must not switch
+  # the code on. Geofence includes Location, since geofence reacts to location fixes published by it.
   s.subspec 'location' do |ss|
+    ss.pod_target_xcconfig = { 'OTHER_SWIFT_FLAGS' => '-DCIO_LOCATION_ENABLED' }
   end
 
   s.subspec 'geofence' do |ss|
+    ss.pod_target_xcconfig = { 'OTHER_SWIFT_FLAGS' => '-DCIO_LOCATION_ENABLED -DCIO_GEOFENCE_ENABLED' }
   end
 
   # Live Activities. Kept out of the default on purpose: the Templates product ships SwiftUI widget UI, which is dead
   # weight for the majority of apps that never run a Live Activity.
   s.subspec 'liveactivities' do |ss|
+    ss.pod_target_xcconfig = { 'OTHER_SWIFT_FLAGS' => '-DCIO_LIVEACTIVITIES_ENABLED' }
   end
 
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+  # CUSTOMERIO_IOS_VERSION records the pin in the spec, so CocoaPods' incremental installation regenerates the target
+  # (and its package) when native_sdk_version changes.
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CUSTOMERIO_IOS_VERSION' => native_sdk_version }
   s.swift_version = '5.0'
 
   CustomerIO::SwiftPackages.register(s,

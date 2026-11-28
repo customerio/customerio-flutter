@@ -14,7 +14,7 @@ final class CustomerIOFlutterLifecycle: NSObject {
     private let usesFlutterDeepLinking: Bool
 
     var shouldRegisterSceneDelegate: Bool {
-        #if canImport(CioLiveActivities)
+        #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
             usesUIScene && usesFlutterDeepLinking
         #else
             false

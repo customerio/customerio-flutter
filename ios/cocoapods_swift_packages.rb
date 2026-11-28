@@ -65,6 +65,17 @@ module CustomerIO
       end
 
       def apply!(installer)
+        # With `skip_pods_project_generation`, CocoaPods only downloads and runs post_install, with no Pods project.
+        unless installer.pods_project
+          warn_without_pods_project
+          return
+        end
+
+        # With `incremental_installation`, CocoaPods regenerates only the targets whose inputs changed and keeps the
+        # others as written last time. The podspecs put everything that decides the packages (the pin and the
+        # subspecs) into the spec, so a kept target already has the right packages and build settings.
+        regenerated = installer.respond_to?(:generated_pod_targets) && installer.generated_pod_targets
+        regenerated &&= regenerated.map(&:label)
         flattened = []
         registrations.each do |pod_name, registration|
           pod_targets = installer.pod_targets.select { |t| t.pod_name == pod_name }
@@ -72,10 +83,15 @@ module CustomerIO
           # same module map, Swift header and module, so each then stays in its own folder.
           flatten = pod_targets.count(&:build_as_static_library?) == 1
           pod_targets.each do |pod_target|
+            if regenerated && !regenerated.include?(pod_target.label)
+              flattened << pod_target if flatten && pod_target.build_as_static_library?
+              next
+            end
+
             native_target = native_target_for(installer, pod_target)
             unless native_target.respond_to?(:package_product_dependencies)
               raise Pod::Informative, "#{pod_name}: couldn't find the Xcode target `#{pod_target.label}` in the " \
-                                      'generated Pods project to add customerio-ios to. Please report this with ' \
+                                      'generated Pods projects to add customerio-ios to. Please report this with ' \
                                       'your Podfile: https://github.com/customerio/customerio-flutter/issues'
             end
             link_package(native_target, registration[:version], products_for(pod_target, registration))
@@ -108,7 +124,7 @@ module CustomerIO
         raise Pod::Informative, <<~MSG
           customer_io gets customerio-ios from its Swift package, so it can't be installed together with these pods from customerio-ios's CocoaPods releases: #{trunk.join(', ')}.
           Remove the Podfile lines that add them, then run `pod install` again:
-          - App target: remove any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line. The customer_io pod links customerio-ios itself (Location, LocationGeofence and LiveActivities through its `location`, `geofence` and `liveactivities` subspecs).
+          - App target: remove any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line. The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => '#{POD_PATH}'` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and brings FirebaseMessaging, as CioFirebaseWrapper's pod did. For Location, LocationGeofence and LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.
           - Notification Service Extension: use `pod 'customer_io_richpush/fcm', :path => '#{POD_PATH}'`.
           - Live Activity widget: remove `pod 'CustomerIOLiveActivitiesAttributes'` and `pod 'CustomerIOLiveActivitiesTemplates'` (and the widget's `target` block if nothing else is left in it). In Xcode, select your project, open Package Dependencies, click +, enter #{CUSTOMERIO_IOS_URL}, choose "Up to Next Major Version" from #{widget_minimum_version}, and add the LiveActivities_Attributes and LiveActivities_Templates products to the widget target.
           Migration guide: #{MIGRATION_GUIDE}
@@ -118,11 +134,12 @@ module CustomerIO
       # In Swift Package Manager mode Flutter links the plugin from ios/customer_io/Package.swift and its podhelper
       # leaves `pod 'customer_io'` out, so a customer_io pod here comes from Podfile lines and would be a second copy.
       def refuse_plugin_pod_in_swift_package_manager_mode!(installer)
-        root = installation_root(installer)
-        return unless flutter_swift_package_manager_enabled?(root)
-
         pod_targets = installer.pod_targets.select { |t| t.pod_name == PLUGIN_POD }
         return if pod_targets.empty?
+
+        root = installation_root(installer)
+        project = flutter_project_for(File.expand_path(installer.sandbox.pod_dir(PLUGIN_POD).to_s, root.to_s))
+        return unless project && flutter_swift_package_manager_enabled?(project)
 
         names = pod_targets.flat_map { |t| t.specs.map(&:name) }.uniq.sort
         subspecs = names.map { |name| name.split('/', 2)[1] }.compact
@@ -160,11 +177,18 @@ module CustomerIO
         MSG
       end
 
-      # The `.flutter-plugins-dependencies` file next to the iOS folder records whether Flutter builds this app's plugins
-      # with Swift Package Manager; Flutter's podhelper reads the same field (and has already parsed the file by the
-      # time this runs). Add-to-app modules and host apps record false or have no such file.
-      def flutter_swift_package_manager_enabled?(installation_root)
-        path = File.join(installation_root.to_s, '..', '.flutter-plugins-dependencies')
+      # The Flutter project whose podhelper linked this pod: `<project>/ios/.symlinks/plugins/customer_io/ios` in an app,
+      # `<module>/.ios/.symlinks/plugins/customer_io/ios` in an add-to-app host. Nil for a pod path set up some other way.
+      def flutter_project_for(pod_dir)
+        symlinks = pod_dir[%r{\A(.*)/\.symlinks/plugins/[^/]+/}, 1]
+        symlinks && File.dirname(symlinks)
+      end
+
+      # The project's `.flutter-plugins-dependencies` records whether Flutter builds its plugins with Swift Package Manager;
+      # Flutter's podhelper reads the same field (and has already parsed the file by the time this runs). Add-to-app
+      # modules record false.
+      def flutter_swift_package_manager_enabled?(flutter_project)
+        path = File.join(flutter_project, '.flutter-plugins-dependencies')
         File.file?(path) && JSON.parse(File.read(path)).dig('swift_package_manager_enabled', 'ios') == true
       end
 
@@ -182,14 +206,26 @@ module CustomerIO
         Pod::Config.instance.installation_root
       end
 
-      # The pod target's Xcode target. (Flutter's podhelper doesn't support generate_multiple_pod_projects, so it's in
-      # the main Pods project.)
+      # The pod target's Xcode target, in the main Pods project or a generate_multiple_pod_projects sub-project.
       def native_target_for(installer, pod_target)
         results = installer.target_installation_results&.pod_target_installation_results
         result = results && results[pod_target.label]
         return result.native_target if result
 
-        installer.pods_project.targets.find { |t| t.name == pod_target.label }
+        ([installer.pods_project] + Array(installer.pod_target_subprojects)).compact.each do |project|
+          target = project.targets.find { |t| t.name == pod_target.label }
+          return target if target
+        end
+        nil
+      end
+
+      def warn_without_pods_project
+        return if registrations.empty? || !defined?(Pod::UI)
+
+        versions = registrations.values.map { |r| r[:version] }.uniq.join(', ')
+        Pod::UI.warn("customer_io: CocoaPods didn't generate a Pods project (skip_pods_project_generation), so " \
+                     "customerio-ios wasn't added to the customer_io pods. Whatever builds them must add the Swift " \
+                     "package #{CUSTOMERIO_IOS_URL} at #{versions}.")
       end
 
       def link_package(native_target, version, products)

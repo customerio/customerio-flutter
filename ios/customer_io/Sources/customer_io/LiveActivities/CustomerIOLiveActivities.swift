@@ -2,7 +2,7 @@ import CioDataPipelines
 import CioInternalCommon
 import Flutter
 import Foundation
-#if canImport(CioLiveActivities)
+#if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
 import ActivityKit
 import CioLiveActivities
 import CioLiveActivities_Attributes
@@ -11,14 +11,14 @@ import CioLiveActivities_Templates
 
 /// Flutter plugin sub-handler for Live Activities.
 ///
-/// Gated on `canImport(CioLiveActivities)` and iOS 16.2+. Custom activity types work from Dart
+/// Gated on the Live Activities module (the `#if` below) and iOS 16.2+. Custom activity types work from Dart
 /// through the SDK-owned `CIOCustomAttributes`: ActivityKit needs a concrete Swift type to register
 /// an activity and observe its push-to-start token, and a metatype can't cross a method channel, so
 /// the SDK owns the type and Dart supplies its values.
 public class CustomerIOLiveActivities: NSObject, FlutterPlugin {
     private var methodChannel: FlutterMethodChannel?
 
-    #if canImport(CioLiveActivities)
+    #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
     /// Reverse-DNS activity type identifiers for the SDK's built-in templates. These are the same
     /// strings the backend sends as `notificationType` and that Android's `LiveNotificationType`
     /// exposes, so Dart, both native SDKs, and the wire format share one vocabulary.
@@ -62,7 +62,7 @@ public class CustomerIOLiveActivities: NSObject, FlutterPlugin {
     /// - Returns: the customer's redirect URL for a Customer.io widget URL (`nil` when it carries
     ///   none), or `url` unchanged when it isn't a Customer.io URL — so existing routing still
     ///   handles non-CIO links.
-    #if canImport(CioLiveActivities)
+    #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
     @discardableResult
     public static func handleWidgetUrl(_ url: URL) -> URL? {
         CustomerIO.liveActivities.handleWidgetUrl(url)
@@ -90,7 +90,7 @@ public class CustomerIOLiveActivities: NSObject, FlutterPlugin {
         methodChannel = nil
     }
 
-    #if canImport(CioLiveActivities)
+    #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
     /// Build the Live Activities module from the SDK config's `liveNotifications` key, for
     /// registration on the SDK config builder at init. Registers the enabled built-in template
     /// attribute types so `CustomerIO.liveActivities.start` can request them, and so push-to-start
@@ -149,7 +149,7 @@ public class CustomerIOLiveActivities: NSObject, FlutterPlugin {
     // MARK: - Bridge methods
 
     private func start(_ args: [String: Any], result: @escaping FlutterResult) {
-        #if canImport(CioLiveActivities)
+        #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
         guard #available(iOS 16.2, *) else {
             return result(Self.unavailableError())
         }
@@ -211,7 +211,7 @@ public class CustomerIOLiveActivities: NSObject, FlutterPlugin {
     }
 
     private func update(_ args: [String: Any], result: @escaping FlutterResult) {
-        #if canImport(CioLiveActivities)
+        #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
         guard let activityId = args["activityId"] as? String else {
             return result(FlutterError(code: "live_activity_update_failed", message: "activityId is required", details: nil))
         }
@@ -253,7 +253,7 @@ public class CustomerIOLiveActivities: NSObject, FlutterPlugin {
     }
 
     private func end(_ args: [String: Any], result: @escaping FlutterResult) {
-        #if canImport(CioLiveActivities)
+        #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
         guard let activityId = args["activityId"] as? String else {
             return result(FlutterError(code: "live_activity_end_failed", message: "activityId is required", details: nil))
         }
@@ -290,7 +290,7 @@ public class CustomerIOLiveActivities: NSObject, FlutterPlugin {
 
     // MARK: - Helpers
 
-    #if canImport(CioLiveActivities)
+    #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
     @available(iOS 16.2, *)
     private func store<A: ActivityAttributes>(
         handle: CIOLiveActivity<A>,

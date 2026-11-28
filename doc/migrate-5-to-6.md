@@ -29,9 +29,10 @@ Find your setup below. Most apps change nothing.
 | Any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `fcm`, `location`, `geofence` and `liveactivities` subspecs for those modules. |
 | A customerio-ios Swift package you added in Xcode (for a widget or extension) with an exact version | Change it to "Up to Next Major Version" from 5.0.0 (see [below](#exact-customerio-ios-versions-in-your-xcode-project)). |
 
-When one of the plugin's pods (`customer_io` or `customer_io_richpush`) is in the install, `pod install` stops with a
-message that names the lines to change for each of these cases. An app with Swift Package Manager on whose Podfile has
-neither pod (for example, only the widget pods) gets no message, so check the table yourself.
+For the Podfile cases above, `pod install` stops with a message that names the lines to change, as long as one of the
+plugin's pods (`customer_io` or `customer_io_richpush`) is in the install. An app with Swift Package Manager on whose
+Podfile has neither pod (for example, only the widget pods) gets no message, so check the table yourself. Exact versions
+in your Xcode project show up as an Xcode package resolution error instead (see the last section).
 
 ### Builds need github.com
 
@@ -96,8 +97,9 @@ only the machine you run it on.
 
 ### Live Activity widget
 
-The two widget pods exist on CocoaPods only up to 5.3.1. A widget that keeps them stays on 5.3.1 while the app moves
-on, and a later change to the Live Activity types would break it without any error. `pod install` stops while they're
+The two widget pods exist on CocoaPods only up to 5.3.1. A widget that keeps them stays on the pod version in your
+Podfile (the setup guide used 5.0.0) while the app moves on, and a later change to the Live Activity types would break it
+without any error. `pod install` stops while they're
 in the Podfile next to one of the plugin's pods; an app with Swift Package Manager on whose Podfile has only the widget
 pods gets no message, so make this change yourself.
 

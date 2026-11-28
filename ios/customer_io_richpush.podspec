@@ -39,7 +39,9 @@ Pod::Spec.new do |s|
     ss.source_files = 'customer_io_richpush/*.{h,m}'
   end
 
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+  # CUSTOMERIO_IOS_VERSION records the pin in the spec, so CocoaPods' incremental installation regenerates the target
+  # (and its package) when native_sdk_version changes.
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CUSTOMERIO_IOS_VERSION' => native_sdk_version }
 
   CustomerIO::SwiftPackages.register(s,
     version: native_sdk_version,

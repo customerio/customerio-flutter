@@ -3,10 +3,10 @@ import CioDataPipelines
 import CioMessagingInApp
 import Flutter
 import UIKit
-#if canImport(CioLocation)
+#if canImport(CioLocation) && (SWIFT_PACKAGE || CIO_LOCATION_ENABLED)
 import CioLocation
 #endif
-#if canImport(CioLocationGeofence)
+#if canImport(CioLocationGeofence) && (SWIFT_PACKAGE || CIO_GEOFENCE_ENABLED)
 import CioLocationGeofence
 #endif
 
@@ -15,10 +15,10 @@ public class CustomerIOPlugin: NSObject, FlutterPlugin {
 
     private var methodChannel: FlutterMethodChannel!
     private var inAppMessagingChannelHandler: CustomerIOInAppMessaging!
-    #if canImport(CioLocation)
+    #if canImport(CioLocation) && (SWIFT_PACKAGE || CIO_LOCATION_ENABLED)
     private var locationChannelHandler: CustomerIOLocation!
     #endif
-    #if canImport(CioLocationGeofence)
+    #if canImport(CioLocationGeofence) && (SWIFT_PACKAGE || CIO_GEOFENCE_ENABLED)
     private var geofenceChannelHandler: CustomerIOGeofence!
     #endif
     private var messagingPushChannelHandler: CustomerIOMessagingPush!
@@ -36,10 +36,10 @@ public class CustomerIOPlugin: NSObject, FlutterPlugin {
         registerSDKDeepLinkCallbackIfNeeded(instance)
 
         instance.inAppMessagingChannelHandler = CustomerIOInAppMessaging(with: registrar)
-        #if canImport(CioLocation)
+        #if canImport(CioLocation) && (SWIFT_PACKAGE || CIO_LOCATION_ENABLED)
         instance.locationChannelHandler = CustomerIOLocation(with: registrar)
         #endif
-        #if canImport(CioLocationGeofence)
+        #if canImport(CioLocationGeofence) && (SWIFT_PACKAGE || CIO_GEOFENCE_ENABLED)
         instance.geofenceChannelHandler = CustomerIOGeofence(with: registrar)
         #endif
         instance.messagingPushChannelHandler = CustomerIOMessagingPush(with: registrar)
@@ -211,9 +211,9 @@ public class CustomerIOPlugin: NSObject, FlutterPlugin {
             // Initialize native SDK with provided config
             let sdkConfigBuilder = try SDKConfigBuilder.create(from: params)
 
-            #if canImport(CioLocation)
+            #if canImport(CioLocation) && (SWIFT_PACKAGE || CIO_LOCATION_ENABLED)
             let locationConfig = params["location"] as? [String: AnyHashable]
-            #if canImport(CioLocationGeofence)
+            #if canImport(CioLocationGeofence) && (SWIFT_PACKAGE || CIO_GEOFENCE_ENABLED)
             let geofenceConfigured = params["geofence"] as? [String: AnyHashable] != nil
             #else
             let geofenceConfigured = false
@@ -236,7 +236,7 @@ public class CustomerIOPlugin: NSObject, FlutterPlugin {
                 _ = sdkConfigBuilder.addModule(LocationModule(config: LocationConfig(mode: mode)))
             }
 
-            #if canImport(CioLocationGeofence)
+            #if canImport(CioLocationGeofence) && (SWIFT_PACKAGE || CIO_GEOFENCE_ENABLED)
             // Geofence relies on the location module above.
             if let geofenceConfig = params["geofence"] as? [String: AnyHashable] {
                 let locationMode: GeofenceLocationMode
@@ -252,7 +252,7 @@ public class CustomerIOPlugin: NSObject, FlutterPlugin {
             #endif
 
             // Customer value wins; otherwise on when the geofence module is added, off otherwise.
-            #if canImport(CioLocationGeofence)
+            #if canImport(CioLocationGeofence) && (SWIFT_PACKAGE || CIO_GEOFENCE_ENABLED)
             let geofenceAdded = params["geofence"] as? [String: AnyHashable] != nil
             #else
             let geofenceAdded = false
@@ -260,7 +260,7 @@ public class CustomerIOPlugin: NSObject, FlutterPlugin {
             let allowBackgroundDelivery = (params["ios"] as? [String: AnyHashable])?["allowBackgroundDelivery"] as? Bool
             _ = sdkConfigBuilder.allowBackgroundDelivery(allowBackgroundDelivery ?? geofenceAdded)
 
-            #if canImport(CioLiveActivities)
+            #if canImport(CioLiveActivities) && (SWIFT_PACKAGE || CIO_LIVEACTIVITIES_ENABLED)
             // Register Live Activities from the `liveNotifications` config (iOS 16.2+). Adding it
             // to the config builder — rather than initializing after the fact — is what enables
             // push-to-start, since token registration happens during SDK init.
