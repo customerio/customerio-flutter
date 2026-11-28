@@ -65,11 +65,10 @@ module CustomerIO
       end
 
       def apply!(installer)
-        # With `skip_pods_project_generation`, CocoaPods only downloads and runs post_install, with no Pods project.
-        unless installer.pods_project
-          warn_without_pods_project
-          return
-        end
+        # With `skip_pods_project_generation`, CocoaPods generates no projects, so whatever builds the pods adds the
+        # package (doc/migrate-5-to-6.md). Not keyed on a nil pods_project: an incremental generate_multiple_pod_projects
+        # install can regenerate pod sub-projects while keeping the main project.
+        return if installer.podfile.installation_options.skip_pods_project_generation?
 
         # With `incremental_installation`, CocoaPods regenerates only the targets whose inputs changed and keeps the
         # others as written last time. The podspecs put everything that decides the packages (the pin and the
@@ -124,7 +123,7 @@ module CustomerIO
         raise Pod::Informative, <<~MSG
           customer_io gets customerio-ios from its Swift package, so it can't be installed together with these pods from customerio-ios's CocoaPods releases: #{trunk.join(', ')}.
           Remove the Podfile lines that add them, then run `pod install` again:
-          - App target: remove any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line. The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => '#{POD_PATH}'` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and brings FirebaseMessaging, as CioFirebaseWrapper's pod did. For Location, LocationGeofence and LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.
+          - App target: remove any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper...'` line. #{app_target_advice(installer)}
           - Notification Service Extension: use `pod 'customer_io_richpush/fcm', :path => '#{POD_PATH}'`.
           - Live Activity widget: remove `pod 'CustomerIOLiveActivitiesAttributes'` and `pod 'CustomerIOLiveActivitiesTemplates'` (and the widget's `target` block if nothing else is left in it). In Xcode, select your project, open Package Dependencies, click +, enter #{CUSTOMERIO_IOS_URL}, choose "Up to Next Major Version" from #{widget_minimum_version}, and add the LiveActivities_Attributes and LiveActivities_Templates products to the widget target.
           Migration guide: #{MIGRATION_GUIDE}
@@ -194,6 +193,41 @@ module CustomerIO
 
       private
 
+      # What replaces customerio-ios's pods in the app target, which depends on how Flutter builds the plugin there.
+      def app_target_advice(installer)
+        if plugin_swift_package_manager_enabled?(installer)
+          'Flutter builds the customer_io plugin with Swift Package Manager in this app, and it already links FCM ' \
+            '(MessagingPushFCM, CioFirebaseWrapper); FirebaseMessaging comes from FlutterFire\'s firebase_messaging. ' \
+            'Location, Geofence and Live Activities are switched by android/gradle.properties ' \
+            '(customerio_location_enabled, customerio_geofence_enabled, customerio_live_activities_enabled).'
+        elsif firebase_wrapper_core_only?(installer)
+          '`CioFirebaseWrapper/Core` took FirebaseMessaging from your app rather than from CocoaPods. ' \
+            "`pod 'customer_io/fcm'` would add FirebaseMessaging from CocoaPods as well, so don't add it. To keep " \
+            'Firebase from Swift Package Manager, turn on Swift Package Manager for the app: the plugin then links FCM ' \
+            'from its Swift package and FlutterFire provides Firebase.'
+        else
+          "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => " \
+            "'#{POD_PATH}'` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \
+            "brings FirebaseMessaging, as CioFirebaseWrapper's pod did. For Location, LocationGeofence and " \
+            'LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.'
+        end
+      end
+
+      # Whether Flutter builds the plugin with Swift Package Manager in the project that linked this plugin's pods.
+      def plugin_swift_package_manager_enabled?(installer)
+        name = registrations.keys.find { |pod| installer.pod_targets.any? { |t| t.pod_name == pod } }
+        return false unless name
+
+        pod_dir = File.expand_path(installer.sandbox.pod_dir(name).to_s, installation_root(installer).to_s)
+        project = flutter_project_for(pod_dir)
+        project ? flutter_swift_package_manager_enabled?(project) : false
+      end
+
+      def firebase_wrapper_core_only?(installer)
+        specs = installer.pod_targets.select { |t| t.pod_name == 'CioFirebaseWrapper' }.flat_map { |t| t.specs.map(&:name) }
+        specs.include?('CioFirebaseWrapper/Core') && !specs.include?('CioFirebaseWrapper/FirebaseMessaging')
+      end
+
       def widget_minimum_version
         version = registrations.values.map { |r| r[:version] }.compact.first.to_s
         major = version[/\A\d+/] || '5'
@@ -219,14 +253,6 @@ module CustomerIO
         nil
       end
 
-      def warn_without_pods_project
-        return if registrations.empty? || !defined?(Pod::UI)
-
-        versions = registrations.values.map { |r| r[:version] }.uniq.join(', ')
-        Pod::UI.warn("customer_io: CocoaPods didn't generate a Pods project (skip_pods_project_generation), so " \
-                     "customerio-ios wasn't added to the customer_io pods. Whatever builds them must add the Swift " \
-                     "package #{CUSTOMERIO_IOS_URL} at #{versions}.")
-      end
 
       def link_package(native_target, version, products)
         project = native_target.project

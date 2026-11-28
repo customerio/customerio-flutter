@@ -27,12 +27,20 @@ Find your setup below. Most apps change nothing.
 | Swift Package Manager on, but `ios/Podfile` still has `pod 'customer_io/...'` lines | Remove those lines (see [below](#swift-package-manager-on-with-customer_io-pod-lines)). |
 | Live Activity widget with `pod 'CustomerIOLiveActivitiesTemplates'` / `pod 'CustomerIOLiveActivitiesAttributes'` | Replace them with the Swift package (see [below](#live-activity-widget)). |
 | Any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `fcm`, `location`, `geofence` and `liveactivities` subspecs for those modules. |
+| `pod 'CioFirebaseWrapper/Core'`, with Firebase from Swift Package Manager | Remove it and turn on Swift Package Manager for the app. Don't add `customer_io/fcm`: it brings FirebaseMessaging from CocoaPods, a second copy of Firebase. |
 | A customerio-ios Swift package you added in Xcode (for a widget or extension) with an exact version | Change it to "Up to Next Major Version" from 5.0.0 (see [below](#exact-customerio-ios-versions-in-your-xcode-project)). |
 
 For the Podfile cases above, `pod install` stops with a message that names the lines to change, as long as one of the
 plugin's pods (`customer_io` or `customer_io_richpush`) is in the install. An app with Swift Package Manager on whose
 Podfile has neither pod (for example, only the widget pods) gets no message, so check the table yourself. Exact versions
 in your Xcode project show up as an Xcode package resolution error instead (see the last section).
+
+### `skip_pods_project_generation`
+
+If your Podfile sets `install! 'cocoapods', :skip_pods_project_generation => true`, CocoaPods generates no Pods project,
+so the plugin can't add customerio-ios to its pods. Whatever generates your projects must add the Swift package
+`https://github.com/customerio/customerio-ios.git`, at the plugin's `native_sdk_version`, to the targets that build the
+`customer_io` and `customer_io_richpush` pods.
 
 ### Builds need github.com
 

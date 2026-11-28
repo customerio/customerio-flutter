@@ -44,8 +44,14 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
       Pathname.new(plugin_dir)
     end
   end
+  Options = Struct.new(:skip_pods_project_generation) do
+    def skip_pods_project_generation?
+      skip_pods_project_generation
+    end
+  end
+  Podfile = Struct.new(:installation_options)
   Installer = Struct.new(:pod_targets, :pods_project, :pod_target_subprojects, :target_installation_results,
-                         :generated_pod_targets, :config, :sandbox)
+                         :generated_pod_targets, :config, :sandbox, :podfile)
 
   PLUGIN = {
     version: '5.3.2',
@@ -88,10 +94,12 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
   end
 
   # The plugin pod comes from `<app>/ios/.symlinks/plugins/customer_io/ios`, as Flutter's podhelper links it.
-  def installer(pod_targets, pods_project, subprojects: [], results: nil, generated: nil, plugin_dir: nil)
+  def installer(pod_targets, pods_project, subprojects: [], results: nil, generated: nil, plugin_dir: nil,
+                skip_generation: false)
     plugin_dir ||= File.join(@ios, '.symlinks', 'plugins', 'customer_io', 'ios')
     Installer.new(pod_targets, pods_project, subprojects, results && InstallationResults.new(results), generated,
-                  Config.new(@ios), Sandbox.new(File.join(@ios, 'Pods', 'Target Support Files'), plugin_dir))
+                  Config.new(@ios), Sandbox.new(File.join(@ios, 'Pods', 'Target Support Files'), plugin_dir),
+                  Podfile.new(Options.new(skip_generation)))
   end
 
   # Writes `Pods/Target Support Files/<name>/<name>.release.xcconfig` and returns its path.
@@ -244,9 +252,21 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     assert_includes File.read(app), '"${PODS_CONFIGURATION_BUILD_DIR}/customer_io.modulemap"'
   end
 
-  def test_nothing_is_wired_when_cocoapods_skips_the_pods_project
+  def test_nothing_is_wired_when_cocoapods_skips_project_generation
     registrations['customer_io'] = PLUGIN
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], nil))
+    pods = project
+    target = library(pods, 'customer_io')
+    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods, skip_generation: true))
+    assert_empty target.package_product_dependencies
+  end
+
+  # An incremental generate_multiple_pod_projects install can regenerate a pod's sub-project and keep the main project.
+  def test_a_regenerated_sub_project_is_wired_without_a_main_project
+    registrations['customer_io'] = PLUGIN
+    sub = project('customer_io')
+    target = framework(sub, 'customer_io')
+    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', static: false)], nil, subprojects: [sub]))
+    assert_equal BASE_PRODUCTS, packages(target)[URL]
   end
 
   def test_uses_cocoapods_installation_results_when_present
@@ -325,6 +345,26 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     assert_includes error.message, '"Up to Next Major Version" from 5.0.0'
     assert_includes error.message, 'LiveActivities_Attributes and LiveActivities_Templates'
     assert_includes error.message, 'doc/migrate-5-to-6.md'
+  end
+
+  def test_trunk_advice_for_a_swift_package_manager_app_points_at_flutterfire
+    write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
+    targets = [pod_target('customer_io_richpush', %w[customer_io_richpush/fcm], pod_name: 'customer_io_richpush'),
+               pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper CioFirebaseWrapper/Core CioFirebaseWrapper/FirebaseMessaging],
+                          pod_name: 'CioFirebaseWrapper')]
+    registrations['customer_io_richpush'] = RICH_PUSH
+    error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
+    assert_includes error.message, "FirebaseMessaging comes from FlutterFire's firebase_messaging"
+    refute_includes error.message, "pod 'customer_io/fcm'"
+  end
+
+  def test_trunk_advice_for_cio_firebase_wrapper_core_does_not_add_cocoapods_firebase
+    registrations['customer_io'] = PLUGIN
+    targets = [pod_target('customer_io'),
+               pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
+    error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
+    assert_includes error.message, "so don't add it"
+    assert_includes error.message, 'turn on Swift Package Manager for the app'
   end
 
   def test_the_widget_range_starts_at_the_pins_major_version
@@ -421,6 +461,10 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
 
     def sandbox
       Sandbox.new('/nonexistent/ios/Pods/Target Support Files', '/nonexistent/ios/.symlinks/plugins/customer_io/ios')
+    end
+
+    def podfile
+      Podfile.new(Options.new(false))
     end
 
     private
