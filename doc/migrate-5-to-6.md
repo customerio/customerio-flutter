@@ -2,7 +2,7 @@
 
 ## What changed
 
-The Customer.io iOS SDK (customerio-ios) no longer publishes CocoaPods pods: 5.3.1 is the last version on CocoaPods
+The Customer.io iOS SDK (customerio-ios) no longer publishes CocoaPods pods: 5.3.2 is the last version on CocoaPods
 trunk. New versions ship only as a Swift package on GitHub. From 6.0.0, the plugin gets the iOS SDK from that Swift
 package in both of Flutter's iOS install paths:
 
@@ -25,8 +25,9 @@ Find your setup below. Most apps change nothing.
 | CocoaPods: `pod 'customer_io/...'` lines in the app target, Swift Package Manager off | Nothing. Run `pod install`; it removes the old Customer.io pods from `Podfile.lock` on its own. |
 | Notification Service Extension with `pod 'customer_io_richpush/fcm'` | Make sure `NotificationService.swift` has `import UserNotifications` (see [below](#notification-service-extension)). The pod line stays, whether or not the app uses Swift Package Manager. |
 | Swift Package Manager on, but `ios/Podfile` still has `pod 'customer_io/...'` lines | Remove those lines (see [below](#swift-package-manager-on-with-customer_io-pod-lines)). |
-| An add-to-app module built with `flutter build ios-framework` | Embed the module with CocoaPods instead (see [below](#add-to-app-with-flutter-build-ios-framework)). |
+| An add-to-app module built with `flutter build ios-framework` or `flutter build swift-package` | Embed the module with CocoaPods instead (see [below](#add-to-app-with-flutter-build-ios-framework-or-flutter-build-swift-package)). |
 | Live Activity widget with `pod 'CustomerIOLiveActivitiesTemplates'` / `pod 'CustomerIOLiveActivitiesAttributes'` | Replace them with the Swift package (see [below](#live-activity-widget)). |
+| Swift Package Manager on, and the widget's two pods are the only Customer.io pods in `ios/Podfile` | The same replacement. `pod install` shows no message in this setup, so make the change yourself (see [below](#live-activity-widget)). |
 | `pod 'CioFirebaseWrapper/Core'`, with Firebase from somewhere other than CocoaPods (for example Swift Package Manager) | Replace it with `pod 'customer_io/fcm-core', :path => '.symlinks/plugins/customer_io/ios'` (in an add-to-app host, the path into your Flutter module, such as `../my_flutter/.ios/.symlinks/plugins/customer_io/ios`; the `pod install` message prints yours), which links FCM without the FirebaseMessaging pod. Don't use `customer_io/fcm`: it brings FirebaseMessaging from CocoaPods, a second copy of Firebase. |
 | Any other `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper'` line you added yourself | Remove it. The `customer_io` pod links the iOS SDK; use its `fcm`, `location`, `geofence` and `liveactivities` subspecs for those modules. |
 | A customerio-ios Swift package you added in Xcode (for a widget or extension) with an exact version | Change it to "Up to Next Major Version" from 5.0.0 (see [below](#exact-customerio-ios-versions-in-your-xcode-project)). |
@@ -122,20 +123,23 @@ import UserNotifications
 
 Without it, the build fails with `Cannot find type 'UNNotificationServiceExtension' in scope`.
 
-### Add-to-app with `flutter build ios-framework`
+### Add-to-app with `flutter build ios-framework` or `flutter build swift-package`
 
-`flutter build ios-framework` builds plugin pods with `xcodebuild` in legacy build locations, which Xcode doesn't allow
-for projects with Swift packages (`Packages are not supported when using legacy build locations`). Embed the Flutter module
-in your host app with CocoaPods instead (`install_all_flutter_pods` in the host's Podfile, Flutter's add-to-app option A);
-the plugin then installs as in any CocoaPods app.
+Both commands build the Flutter module's plugin pods with `xcodebuild` in legacy build locations, which Xcode doesn't
+allow for projects with Swift packages (`Packages are not supported when using legacy build locations`). Flutter doesn't
+support Swift Package Manager in add-to-app modules, so the plugin is one of those pods. Embed the Flutter module in your
+host app with CocoaPods instead (`install_all_flutter_pods` in the host's Podfile, Flutter's add-to-app option A); the
+plugin then installs as in any CocoaPods app.
 
 ### Live Activity widget
 
-The two widget pods exist on CocoaPods only up to 5.3.1. A widget that keeps them stays on the pod version in your
+The two widget pods exist on CocoaPods only up to 5.3.2. A widget that keeps them stays on the pod version in your
 Podfile (the setup guide used 5.0.0) while the app moves on, and a later change to the Live Activity types would break it
-without any error. `pod install` stops while they're
-in the Podfile next to one of the plugin's pods; an app with Swift Package Manager on whose Podfile has only the widget
-pods gets no message, so make this change yourself.
+without any error.
+
+When the Podfile also installs one of the plugin's pods (CocoaPods apps, or a rich push extension using
+`customer_io_richpush`), `pod install` stops with these steps. In a Swift Package Manager app whose only Customer.io pods
+are the widget's two, neither of the plugin's podspecs runs, so nothing warns you: make the change yourself.
 
 1. In `ios/Podfile`, remove `pod 'CustomerIOLiveActivitiesTemplates'` and `pod 'CustomerIOLiveActivitiesAttributes'`,
    and the widget's `target` block if nothing else is left in it.
@@ -143,7 +147,8 @@ pods gets no message, so make this change yourself.
 3. Click **+**, enter `https://github.com/customerio/customerio-ios.git`, choose **Up to Next Major Version** from
    `5.0.0`, and click **Add Package**.
 4. Add the **LiveActivities_Attributes** and **LiveActivities_Templates** products to your widget target.
-5. Run `pod install`. CocoaPods removes its integration from the widget target.
+5. Run `pod install`. CocoaPods removes its integration from the widget target. If no target needs CocoaPods any more,
+   Flutter then prints how to remove CocoaPods from the project.
 
 Your widget's Swift code doesn't change: it still imports `CioLiveActivities_Templates` and
 `CioLiveActivities_Attributes`.

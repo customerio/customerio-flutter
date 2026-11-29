@@ -8,7 +8,7 @@ module CustomerIO
   # installs: apps with Flutter's Swift Package Manager support turned off, add-to-app host apps (Flutter has no Swift
   # Package Manager support for modules), and Notification Service Extensions set up with
   # `pod 'customer_io_richpush/fcm'`. No Customer.io pod is installed: customerio-ios publishes only its Swift package
-  # after 5.3.1. Flutter's Swift Package Manager mode doesn't use this file; it builds ios/customer_io/Package.swift.
+  # after 5.3.2. Flutter's Swift Package Manager mode doesn't use this file; it builds ios/customer_io/Package.swift.
   #
   # Each podspec registers its pod here. The hook runs inside CocoaPods' installer:
   # - before CocoaPods validates its targets, it refuses installs this plugin can't serve: customerio-ios's CocoaPods
@@ -24,7 +24,7 @@ module CustomerIO
     # SYMROOT-based path (React Native's) would point at another folder there.
     SEARCH_PATH = '${PODS_CONFIGURATION_BUILD_DIR}'
     STATIC_LIBRARY = 'com.apple.product-type.library.static'
-    # Pods customerio-ios published to CocoaPods trunk up to 5.3.1.
+    # Pods customerio-ios published to CocoaPods trunk up to 5.3.2.
     TRUNK_POD = /\A(CustomerIO[A-Za-z]*|CioFirebaseWrapper)\z/.freeze
     PLUGIN_POD = 'customer_io'
     # Where Flutter's podhelper links the plugin in an app; an add-to-app host links it from the module's .ios folder.

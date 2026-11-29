@@ -39,7 +39,7 @@ Enable the activity types you use via `liveNotificationsConfig` in your `Custome
 The widget gets the templates from the customerio-ios Swift package in either mode: in Xcode, add
 `https://github.com/customerio/customerio-ios.git` as a package dependency with "Up to Next Major Version" from
 `5.0.0`, and add its `LiveActivities_Attributes` and `LiveActivities_Templates` products to the widget target. Don't add
-`CustomerIOLiveActivities*` pods: they stop at native 5.3.1, and `pod install` refuses them next to the plugin's pods.
+`CustomerIOLiveActivities*` pods: they stop at native 5.3.2, and `pod install` refuses them next to the plugin's pods.
 
 iOS also requires `NSSupportsLiveActivities` in `ios/Runner/Info.plist`. Without it the system refuses to start any activity, so nothing appears even when everything else is configured:
 
