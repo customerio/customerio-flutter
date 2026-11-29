@@ -1,3 +1,9 @@
+## [5.3.1](https://github.com/customerio/customerio-flutter/compare/5.3.0...5.3.1) (2026-11-29)
+
+### Bug Fixes
+
+* restore iOS foreground push with FlutterFire (MBL-2907) ([55b964d](https://github.com/customerio/customerio-flutter/commit/55b964d9f25e4671123fa320604548b865778ab1))
+
 ## [5.3.0](https://github.com/customerio/customerio-flutter/compare/5.2.2...5.3.0) (2026-11-27)
 
 ### Features
