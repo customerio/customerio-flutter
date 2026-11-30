@@ -93,6 +93,11 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     def recursive_dependent_targets
       Array(dependencies).flat_map { |t| [t] + t.recursive_dependent_targets }
     end
+
+    # With generate_multiple_pod_projects, each pod gets a project named after it.
+    def project_name
+      pod_name
+    end
   end
   InstallationResult = Struct.new(:native_target)
   InstallationResults = Struct.new(:pod_target_installation_results)
@@ -101,15 +106,23 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     def pod_dir(_name)
       Pathname.new(plugin_dir)
     end
+
+    def root
+      Pathname.new(target_support_files_root).dirname
+    end
+
+    def pod_target_project_path(name)
+      root + "#{name}.xcodeproj"
+    end
   end
-  Options = Struct.new(:skip_pods_project_generation) do
+  Options = Struct.new(:skip_pods_project_generation, :incremental_installation) do
     def skip_pods_project_generation?
       skip_pods_project_generation
     end
   end
   Podfile = Struct.new(:installation_options)
   Installer = Struct.new(:pod_targets, :pods_project, :pod_target_subprojects, :target_installation_results,
-                         :generated_pod_targets, :config, :sandbox, :podfile)
+                         :generated_pod_targets, :config, :sandbox, :podfile, :clean_install)
 
   PLUGIN = {
     version: '5.3.2',
@@ -154,11 +167,24 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
 
   # The plugin pod comes from `<app>/ios/.symlinks/plugins/customer_io/ios`, as Flutter's podhelper links it.
   def installer(pod_targets, pods_project, subprojects: [], results: nil, generated: nil, plugin_dir: nil,
-                skip_generation: false)
+                skip_generation: false, incremental: false)
     plugin_dir ||= File.join(@ios, '.symlinks', 'plugins', 'customer_io', 'ios')
     Installer.new(pod_targets, pods_project, subprojects, results && InstallationResults.new(results), generated,
                   Config.new(@ios), Sandbox.new(File.join(@ios, 'Pods', 'Target Support Files'), plugin_dir),
-                  Podfile.new(Options.new(skip_generation)))
+                  Podfile.new(Options.new(skip_generation, incremental)))
+  end
+
+  # The project the last install generated, at Pods/<name>.xcodeproj: one static target per label, built into the
+  # shared folder (flattened) or into its own.
+  def last_generated_project(name, flattened_by_label)
+    pods = Xcodeproj::Project.new(File.join(@ios, 'Pods', "#{name}.xcodeproj"))
+    flattened_by_label.each do |label, flattened|
+      target = library(pods, label)
+      next unless flattened
+
+      target.build_configurations.each { |c| c.build_settings['CONFIGURATION_BUILD_DIR'] = '${PODS_CONFIGURATION_BUILD_DIR}' }
+    end
+    pods.save
   end
 
   # Writes `Pods/Target Support Files/<name>/<name>.release.xcconfig` and returns its path.
@@ -697,9 +723,11 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
 
       install = installer_class.new
       flutter.stub(:refuse_unsupported_pods!, ->(i) { i.calls << :flutter_validate }) do
-        flutter.stub(:apply!, ->(i) { i.calls << :flutter_post_install }) do
-          install.send(:validate_targets)
-          install.send(:run_podfile_post_install_hooks)
+        flutter.stub(:regenerate_if_flattening_changed!, nil) do
+          flutter.stub(:apply!, ->(i) { i.calls << :flutter_post_install }) do
+            install.send(:validate_targets)
+            install.send(:run_podfile_post_install_hooks)
+          end
         end
       end
       assert_equal %i[react_native_validate flutter_validate cocoapods_validate
@@ -725,6 +753,44 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
       assert_includes error.message, 'CocoaPods 1.16.2 and 1.17.0'
       assert_includes error.message, 'https://github.com/customerio/customerio-flutter/issues'
     end
+  end
+
+  # incremental_installation keeps a target whose inputs didn't change; whether it's flattened depends on the other
+  # variants, so a change there must regenerate everything.
+
+  def test_two_static_variants_becoming_one_regenerate_every_target
+    registrations['customer_io'] = PLUGIN
+    last_generated_project('customer_io', 'customer_io' => false, 'customer_io-location' => false)
+    install = installer([pod_target('customer_io')], nil, incremental: true)
+    CustomerIOFlutter::SwiftPackages.regenerate_if_flattening_changed!(install)
+    assert install.clean_install
+  end
+
+  def test_one_static_variant_becoming_two_regenerate_every_target
+    registrations['customer_io'] = PLUGIN
+    last_generated_project('customer_io', 'customer_io' => true)
+    targets = [pod_target('customer_io'), pod_target('customer_io-location', %w[customer_io customer_io/location])]
+    install = installer(targets, nil, incremental: true)
+    CustomerIOFlutter::SwiftPackages.regenerate_if_flattening_changed!(install)
+    assert install.clean_install
+  end
+
+  def test_unchanged_flattening_or_a_full_install_keeps_cocoapods_incremental
+    registrations['customer_io'] = PLUGIN
+    last_generated_project('customer_io', 'customer_io' => true)
+    same = installer([pod_target('customer_io')], nil, incremental: true)
+    CustomerIOFlutter::SwiftPackages.regenerate_if_flattening_changed!(same)
+    refute same.clean_install
+
+    two = [pod_target('customer_io'), pod_target('customer_io-location', %w[customer_io customer_io/location])]
+    full = installer(two, nil, incremental: false)
+    CustomerIOFlutter::SwiftPackages.regenerate_if_flattening_changed!(full)
+    refute full.clean_install
+
+    first = installer([pod_target('customer_io')], nil, incremental: true)
+    FileUtils.rm_rf(File.join(@ios, 'Pods', 'customer_io.xcodeproj'))
+    CustomerIOFlutter::SwiftPackages.regenerate_if_flattening_changed!(first)
+    refute first.clean_install
   end
 
   # Ruby 2.6's require_relative loads the file again when a podspec reaches it by another path.

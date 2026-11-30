@@ -94,6 +94,31 @@ module CustomerIOFlutter
         refuse_plugin_pod_in_swift_package_manager_mode!(installer)
       end
 
+      # With `incremental_installation`, CocoaPods keeps a target whose inputs didn't change, but whether apply!
+      # flattens a static target depends on how many static variants of its pod the install has. When a target in the
+      # last generated project was flattened the other way (one static variant became two, or two became one), its kept
+      # copy and the regenerated xcconfigs would point at different module map folders. This asks CocoaPods to
+      # regenerate every target for this install, as `pod install --clean-install` does.
+      def regenerate_if_flattening_changed!(installer)
+        return unless installer.podfile.installation_options.incremental_installation
+        return if installer.clean_install
+
+        projects = {}
+        changed = registrations.keys.flat_map do |pod_name|
+          pod_targets = installer.pod_targets.select { |t| t.pod_name == pod_name }
+          flatten = pod_targets.count(&:build_as_static_library?) == 1
+          pod_targets.select do |pod_target|
+            was_flattened = flattened_last_time(installer.sandbox, pod_target, projects)
+            !was_flattened.nil? && was_flattened != (flatten && pod_target.build_as_static_library?)
+          end
+        end
+        return if changed.empty?
+
+        ::Pod::UI.message "customer_io: #{changed.map(&:label).join(', ')} moves between its own build folder and " \
+                          'the shared one, so every pod target is regenerated.'
+        installer.clean_install = true
+      end
+
       def apply!(installer)
         # With `skip_pods_project_generation`, CocoaPods generates no projects, so whatever builds the pods adds the
         # package (doc/migrate-5-to-6.md). Not keyed on a nil pods_project: an incremental generate_multiple_pod_projects
@@ -102,7 +127,10 @@ module CustomerIOFlutter
 
         # With `incremental_installation`, CocoaPods regenerates only the targets whose inputs changed and keeps the
         # others as written last time. The podspecs put everything that decides the packages (the pin and the
-        # subspecs) into the spec, so a kept target already has the right packages and build settings.
+        # subspecs) into the spec, so a kept target already has the right packages and build settings. Whether a
+        # static target is flattened isn't one of those inputs; regenerate_if_flattening_changed! (before CocoaPods
+        # analyzes its cache) makes CocoaPods regenerate everything when it changes, so a kept target is flattened
+        # exactly when the decision below says so.
         regenerated = installer.respond_to?(:generated_pod_targets) && installer.generated_pod_targets
         regenerated &&= regenerated.map(&:label)
         flattened = []
@@ -242,6 +270,20 @@ module CustomerIOFlutter
       end
 
       private
+
+      # Whether the pod target's native target in the last generated project built into the shared folder; nil when
+      # there's no such target. incremental_installation requires generate_multiple_pod_projects, so each pod has its
+      # own project.
+      def flattened_last_time(sandbox, pod_target, projects)
+        path = sandbox.pod_target_project_path(pod_target.project_name).to_s
+        return nil unless File.exist?(path)
+
+        project = projects[path] ||= Xcodeproj::Project.open(path)
+        native_target = project.targets.find { |t| t.name == pod_target.label }
+        return nil unless native_target
+
+        native_target.build_configurations.any? { |config| config.build_settings['CONFIGURATION_BUILD_DIR'] == SEARCH_PATH }
+      end
 
       def missing_hook_steps
         HOOK_STEPS.reject do |step|
@@ -401,6 +443,7 @@ module CustomerIOFlutter
       def validate_targets
         CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(self)
         super
+        CustomerIOFlutter::SwiftPackages.regenerate_if_flattening_changed!(self)
       end
 
       def run_podfile_post_install_hooks
