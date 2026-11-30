@@ -236,24 +236,24 @@ module CustomerIO
         end
       end
 
-      # The `:path` this install uses for the plugin's pods, relative to the Podfile, for the Podfile lines a message
-      # suggests.
-      def plugin_pod_path(installer)
+      # The folder this install takes the plugin's pods from (both podspecs live in it), or nil when neither is installed.
+      def plugin_pod_dir(installer)
         name = registrations.keys.find { |pod| installer.pod_targets.any? { |t| t.pod_name == pod } }
-        return POD_PATH unless name
+        name && File.expand_path(installer.sandbox.pod_dir(name).to_s, File.expand_path(installation_root(installer).to_s))
+      end
 
-        root = File.expand_path(installation_root(installer).to_s)
-        pod_dir = File.expand_path(installer.sandbox.pod_dir(name).to_s, root)
-        Pathname.new(pod_dir).relative_path_from(Pathname.new(root)).to_s
+      # That folder relative to the Podfile, for the Podfile lines a message suggests.
+      def plugin_pod_path(installer)
+        pod_dir = plugin_pod_dir(installer)
+        return POD_PATH unless pod_dir
+
+        Pathname.new(pod_dir).relative_path_from(Pathname.new(File.expand_path(installation_root(installer).to_s))).to_s
       end
 
       # Whether Flutter builds the plugin with Swift Package Manager in the project that linked this plugin's pods.
       def plugin_swift_package_manager_enabled?(installer)
-        name = registrations.keys.find { |pod| installer.pod_targets.any? { |t| t.pod_name == pod } }
-        return false unless name
-
-        pod_dir = File.expand_path(installer.sandbox.pod_dir(name).to_s, installation_root(installer).to_s)
-        project = flutter_project_for(pod_dir)
+        pod_dir = plugin_pod_dir(installer)
+        project = pod_dir && flutter_project_for(pod_dir)
         project ? flutter_swift_package_manager_enabled?(project) : false
       end
 
