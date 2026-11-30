@@ -646,9 +646,9 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     assert_equal BASE_PRODUCTS.size, target.package_product_dependencies.size
   end
 
-  # Swaps Pod::Installer for a class recording CocoaPods' two steps, so both plugins' hooks go onto it through their own
-  # registration code.
-  def with_pod_installer
+  # Swaps Pod::Installer for a class recording CocoaPods' steps, so the plugins' hooks go onto it through their own
+  # registration code. Without hook_steps it lacks the two private steps the hook runs in.
+  def with_pod_installer(hook_steps: true)
     original = Pod.const_get(:Installer, false) if Pod.const_defined?(:Installer, false)
     Pod.send(:remove_const, :Installer) if original
     installer_class = Class.new do
@@ -658,14 +658,20 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
         @calls = []
       end
 
-      private
-
-      def validate_targets
-        @calls << :cocoapods_validate
+      def install!
+        @calls << :cocoapods_install
       end
+    end
+    if hook_steps
+      installer_class.class_eval do
+        def validate_targets
+          @calls << :cocoapods_validate
+        end
 
-      def run_podfile_post_install_hooks
-        @calls << :cocoapods_post_install
+        def run_podfile_post_install_hooks
+          @calls << :cocoapods_post_install
+        end
+        private :validate_targets, :run_podfile_post_install_hooks
       end
     end
     Pod.const_set(:Installer, installer_class)
@@ -701,6 +707,24 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     end
   ensure
     react_native.registrations.clear
+  end
+
+  def test_cocoapods_without_the_hook_steps_stops_the_install_with_the_reason
+    with_pod_installer(hook_steps: false) do |installer_class|
+      # The podspec still evaluates; only the install stops.
+      CustomerIOFlutter::SwiftPackages.register(Spec.new('customer_io'), **PLUGIN)
+
+      refute_includes installer_class.ancestors, CustomerIOFlutter::SwiftPackages::InstallerHook
+      install = installer_class.new
+      error = assert_raises(Pod::Informative) { install.install! }
+      assert_empty install.calls
+      version = defined?(Pod::VERSION) ? Pod::VERSION : 'unknown'
+      assert_includes error.message, "customer_io couldn't hook into CocoaPods #{version}"
+      assert_includes error.message, '`validate_targets` or `run_podfile_post_install_hooks`'
+      assert_includes error.message, "no such module 'CioDataPipelines'"
+      assert_includes error.message, 'CocoaPods 1.16.2 and 1.17.0'
+      assert_includes error.message, 'https://github.com/customerio/customerio-flutter/issues'
+    end
   end
 
   # Ruby 2.6's require_relative loads the file again when a podspec reaches it by another path.

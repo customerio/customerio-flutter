@@ -37,6 +37,11 @@ module CustomerIOFlutter
     # Where Flutter's podhelper links the plugin in an app; an add-to-app host links it from the module's .ios folder.
     POD_PATH = '.symlinks/plugins/customer_io/ios'
     MIGRATION_GUIDE = 'https://github.com/customerio/customerio-flutter/blob/main/doc/migrate-5-to-6.md'
+    ISSUES = 'https://github.com/customerio/customerio-flutter/issues'
+    # The CocoaPods installer steps the hook runs in, and the CocoaPods versions this plugin is tested with (the
+    # samples' Gemfiles and local installs).
+    HOOK_STEPS = %i[validate_targets run_podfile_post_install_hooks].freeze
+    TESTED_COCOAPODS = %w[1.16.2 1.17.0].freeze
     # customer_io subspecs and the android/gradle.properties keys that turn the same modules on in Swift Package
     # Manager mode (ios/customer_io/Package.swift reads them).
     GRADLE_SWITCHES = {
@@ -61,11 +66,27 @@ module CustomerIOFlutter
 
       def install_hook
         return unless defined?(::Pod::Installer)
-        return if ::Pod::Installer.ancestors.include?(InstallerHook)
-        return unless ::Pod::Installer.private_method_defined?(:validate_targets) &&
-                      ::Pod::Installer.private_method_defined?(:run_podfile_post_install_hooks)
+        return if ::Pod::Installer.ancestors.include?(InstallerHook) ||
+                  ::Pod::Installer.ancestors.include?(UnsupportedCocoaPods)
 
-        ::Pod::Installer.prepend(InstallerHook)
+        # Without the hook, customer_io gets no customerio-ios package and the app fails to build much later with
+        # `no such module`. The install stops instead, from Installer#install!: an error raised here, while CocoaPods
+        # evaluates the podspec, would read as an invalid podspec, and commands that only read the podspec don't need
+        # the hook.
+        if missing_hook_steps.empty?
+          ::Pod::Installer.prepend(InstallerHook)
+        else
+          ::Pod::Installer.prepend(UnsupportedCocoaPods)
+        end
+      end
+
+      def unsupported_cocoapods_message
+        version = defined?(::Pod::VERSION) ? ::Pod::VERSION : 'unknown'
+        "customer_io couldn't hook into CocoaPods #{version}: its installer has no " \
+          "#{missing_hook_steps.map { |step| "`#{step}`" }.join(' or ')} step, which customer_io uses to add the " \
+          'customerio-ios Swift package to its pods. Without it, the app fails to build with ' \
+          "`no such module 'CioDataPipelines'`. customer_io is tested with CocoaPods #{TESTED_COCOAPODS.join(' and ')}; " \
+          "use one of those, or report this at #{ISSUES} with your CocoaPods version."
       end
 
       def refuse_unsupported_pods!(installer)
@@ -221,6 +242,12 @@ module CustomerIOFlutter
       end
 
       private
+
+      def missing_hook_steps
+        HOOK_STEPS.reject do |step|
+          ::Pod::Installer.private_method_defined?(step) || ::Pod::Installer.method_defined?(step)
+        end
+      end
 
       # What replaces customerio-ios's pods in the app target, which depends on how Flutter builds the plugin there.
       def app_target_advice(installer)
@@ -379,6 +406,13 @@ module CustomerIOFlutter
       def run_podfile_post_install_hooks
         super
         CustomerIOFlutter::SwiftPackages.apply!(self)
+      end
+    end
+
+    # In place of InstallerHook on a CocoaPods version without its steps: stops the install before it starts.
+    module UnsupportedCocoaPods
+      def install!
+        raise ::Pod::Informative, CustomerIOFlutter::SwiftPackages.unsupported_cocoapods_message
       end
     end
   end
