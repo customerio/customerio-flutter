@@ -13,7 +13,8 @@ package in both of Flutter's iOS install paths:
   customerio-ios Swift package to their own Xcode targets in the Pods project, and Xcode fetches it from GitHub when it
   builds.
 
-6.0.0 uses native iOS SDK 5.3.2. Dart code, `AppDelegate` code, and Android need no changes.
+The plugin pins customerio-ios to the `native_sdk_version` in its `pubspec.yaml`. Dart code, `AppDelegate` code, and
+Android need no changes.
 
 ## What you need to change
 
@@ -157,10 +158,11 @@ Your widget's Swift code doesn't change: it still imports `CioLiveActivities_Tem
 ### Exact customerio-ios versions in your Xcode project
 
 If your Xcode project adds customerio-ios itself (usually for a widget) with **Exact Version**, every plugin release that
-moves the native SDK makes Xcode fail with:
+moves the native SDK makes Xcode fail with an error like this, where one version is the plugin's `native_sdk_version`
+and the other is yours:
 
 ```
-Dependencies could not be resolved because root depends on 'customerio-ios' 5.3.2 and root depends on 'customerio-ios' 5.3.1.
+Dependencies could not be resolved because root depends on 'customerio-ios' <version> and root depends on 'customerio-ios' <other version>.
 ```
 
 Change the requirement to **Up to Next Major Version** from `5.0.0` in **Package Dependencies**. Xcode then resolves the
