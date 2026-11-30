@@ -1,4 +1,4 @@
-#if canImport(CioLocation)
+#if canImport(CioLocation) && (SWIFT_PACKAGE || CIO_LOCATION_ENABLED)
 import CioInternalCommon
 import CioLocation
 import CoreLocation

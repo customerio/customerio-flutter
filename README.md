@@ -17,6 +17,15 @@ You'll find our complete [SDK documentation here](https://customer.io/docs/sdk/f
 If a CocoaPods build reports that a generated dependency target is below the deployment range
 supported by Xcode, follow the [deployment-target normalization guide](doc/cocoapods-deployment-target-normalization.md).
 
+# iOS dependencies
+
+The plugin gets the Customer.io iOS SDK from its Swift package on GitHub
+(https://github.com/customerio/customerio-ios), pinned to `native_sdk_version` in this plugin's `pubspec.yaml`. With
+Swift Package Manager on, Flutter builds the plugin from `ios/customer_io/Package.swift`. With CocoaPods (Swift Package
+Manager off, or an add-to-app host app), the `customer_io` and `customer_io_richpush` pods add that Swift package to
+their own targets during `pod install`. No Customer.io CocoaPods pod is installed, so builds need access to github.com.
+Upgrading from 5.x? See the [6.0.0 migration guide](doc/migrate-5-to-6.md).
+
 # Silent push
 
 Silent pushes show nothing and hand your app the message's data. Register a Dart handler with
@@ -26,6 +35,11 @@ handlers. See the [silent push guide](doc/silent-push.md).
 # Live Activities
 
 Enable the activity types you use via `liveNotificationsConfig` in your `CustomerIOConfig`. On iOS, Live Activities are opt-in: add the `liveactivities` pod subspec (CocoaPods) or set `customerio_live_activities_enabled=true` in `android/gradle.properties` (Swift Package Manager), plus a Widget Extension that renders the SDK's built-in templates.
+
+The widget gets the templates from the customerio-ios Swift package in either mode: in Xcode, add
+`https://github.com/customerio/customerio-ios.git` as a package dependency with "Up to Next Major Version" from
+`5.0.0`, and add its `LiveActivities_Attributes` and `LiveActivities_Templates` products to the widget target. Don't add
+`CustomerIOLiveActivities*` pods: they stop at native 5.3.2, and `pod install` refuses them next to the plugin's pods.
 
 iOS also requires `NSSupportsLiveActivities` in `ios/Runner/Info.plist`. Without it the system refuses to start any activity, so nothing appears even when everything else is configured:
 

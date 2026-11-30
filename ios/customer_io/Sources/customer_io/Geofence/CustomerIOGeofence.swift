@@ -1,4 +1,4 @@
-#if canImport(CioLocationGeofence)
+#if canImport(CioLocationGeofence) && (SWIFT_PACKAGE || CIO_GEOFENCE_ENABLED)
 import CioInternalCommon
 import CioLocationGeofence
 import Flutter

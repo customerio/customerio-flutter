@@ -222,16 +222,16 @@ jobs:
             sed -i "s/native_sdk_version: .*/native_sdk_version: $IOS_VERSION/" pubspec.yaml
             # Keep Package.swift in sync with pubspec.yaml native_sdk_version
             sed -i "s/\.package(url: \"https:\/\/github.com\/customerio\/customerio-ios.git\", exact: \".*\"/.package(url: \"https:\/\/github.com\/customerio\/customerio-ios.git\", exact: \"$IOS_VERSION\"/" ios/customer_io/Package.swift
-            # Keep both sample apps' Live Activities widget pods in sync with native_sdk_version
-            sed -i "s/pod cio_pod, '.*'/pod cio_pod, '$IOS_VERSION'/" apps/flutter_sample_cocoapods/ios/Podfile
-            # `[^;]+` rather than a semver shape: the value being replaced may itself be
-            # suffixed (a beta, say), and the SPM pin is the only `version =` key here.
-            sed -i -E "s/^([[:space:]]*)version = [^;]+;/\1version = $IOS_VERSION;/" apps/flutter_sample_spm/ios/Runner.xcodeproj/project.pbxproj
+            # The sample apps' widgets add customerio-ios as "Up to Next Major Version", so only a new
+            # major version moves their minimum (each project's only `minimumVersion =` key).
+            IOS_MAJOR="${IOS_VERSION%%.*}"
+            for project in apps/flutter_sample_cocoapods/ios/Runner.xcodeproj/project.pbxproj apps/flutter_sample_spm/ios/Runner.xcodeproj/project.pbxproj; do
+              sed -i -E "s/^([[:space:]]*)minimumVersion = [^;]+;/\1minimumVersion = $IOS_MAJOR.0.0;/" "$project"
+              verify_updated "$project" "minimumVersion = $IOS_MAJOR\.0\.0;"
+            done
             verify_updated pubspec.yaml "native_sdk_version: $IOS_VERSION_RE\$"
             verify_updated ios/customer_io/Package.swift "customerio-ios\.git\", exact: \"$IOS_VERSION_RE\""
-            verify_updated apps/flutter_sample_cocoapods/ios/Podfile "pod cio_pod, '$IOS_VERSION_RE'"
-            verify_updated apps/flutter_sample_spm/ios/Runner.xcodeproj/project.pbxproj "version = $IOS_VERSION_RE;"
-            echo "✅ iOS version updated in pubspec.yaml, Package.swift, and both sample apps"
+            echo "✅ iOS version updated in pubspec.yaml and Package.swift"
           fi
 
           # Update Android version if needed
@@ -412,7 +412,7 @@ jobs:
             pubspec.yaml \
             ios/customer_io/Package.swift \
             android/build.gradle \
-            apps/flutter_sample_cocoapods/ios/Podfile \
+            apps/flutter_sample_cocoapods/ios/Runner.xcodeproj/project.pbxproj \
             apps/flutter_sample_spm/ios/Runner.xcodeproj/project.pbxproj
 
           if git diff --cached --quiet; then
