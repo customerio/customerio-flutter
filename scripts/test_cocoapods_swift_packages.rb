@@ -29,6 +29,8 @@ rescue LoadError, Gem::LoadError
       def self.warn(message)
         warnings << message
       end
+
+      def self.message(*); end
     end
   end
 end
@@ -234,6 +236,18 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     assert_equal "OTHER_SWIFT_FLAGS = $(inherited) -Xcc #{new_flag}\n", File.read(app)
     assert_equal "OTHER_CFLAGS = $(inherited) #{new_flag}\n", File.read(dependent)
     assert_equal "OTHER_LDFLAGS = $(inherited) -framework Flutter\n", File.read(untouched)
+  end
+
+  # Dir.glob reads [ and ] as a pattern, so a project folder such as "App [x]" must still get its module map paths
+  # rewritten.
+  def test_module_map_paths_are_rewritten_under_a_project_path_with_brackets
+    @ios = File.join(@dir, 'App [x]', 'ios')
+    registrations['customer_io'] = PLUGIN
+    pods = project
+    library(pods, 'customer_io')
+    app = xcconfig('Pods-Runner', "OTHER_CFLAGS = -fmodule-map-file=\"${PODS_CONFIGURATION_BUILD_DIR}/customer_io/customer_io.modulemap\"\n")
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
+    assert_equal "OTHER_CFLAGS = -fmodule-map-file=\"${PODS_CONFIGURATION_BUILD_DIR}/customer_io.modulemap\"\n", File.read(app)
   end
 
   # `flutter build ios` passes BUILD_DIR without SYMROOT; Swift packages build under BUILD_DIR.
