@@ -1,3 +1,13 @@
+## [6.0.0](https://github.com/customerio/customerio-flutter/compare/5.3.1...6.0.0) (2026-11-30)
+
+### ⚠ BREAKING CHANGES
+
+* get the iOS SDK from its Swift package, with no Customer.io pods (#452)
+
+### Features
+
+* get the iOS SDK from its Swift package, with no Customer.io pods ([#452](https://github.com/customerio/customerio-flutter/issues/452)) ([5d43437](https://github.com/customerio/customerio-flutter/commit/5d434374d6e78246631d0dd376bf680e1b30a591))
+
 ## [5.3.1](https://github.com/customerio/customerio-flutter/compare/5.3.0...5.3.1) (2026-11-29)
 
 ### Bug Fixes
