@@ -43,7 +43,7 @@ Pod::Spec.new do |s|
   # (and its package) when native_sdk_version changes.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CUSTOMERIO_IOS_VERSION' => native_sdk_version }
 
-  CustomerIO::SwiftPackages.register(s,
+  CustomerIOFlutter::SwiftPackages.register(s,
     version: native_sdk_version,
     products: [],
     subspecs: { 'fcm' => %w[MessagingPushFCM] }

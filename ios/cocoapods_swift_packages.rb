@@ -3,7 +3,14 @@
 require 'json'
 require 'pathname'
 
-module CustomerIO
+# On Ruby 2.6, require_relative loads this file again when the two podspecs reach it by different paths (one through a
+# symlink and one through the real folder, for example). The first load holds the registrations and the hook, so a
+# second one stops here instead of redefining them.
+return if defined?(CustomerIOFlutter::SwiftPackages)
+
+# Its own namespace: customerio-reactnative defines CustomerIO::SwiftPackages, and one `pod install` can load both
+# plugins (a native host embedding a Flutter module and React Native).
+module CustomerIOFlutter
   # Gives the customer_io and customer_io_richpush pods customerio-ios as a Swift package, for apps whose pods CocoaPods
   # installs: apps with Flutter's Swift Package Manager support turned off, add-to-app host apps (Flutter has no Swift
   # Package Manager support for modules), and Notification Service Extensions set up with
@@ -365,13 +372,13 @@ module CustomerIO
       # CocoaPods' own checks would otherwise reject some trunk pods first (CioFirebaseWrapper defines no module map),
       # with a message that says nothing about what replaces them.
       def validate_targets
-        CustomerIO::SwiftPackages.refuse_unsupported_pods!(self)
+        CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(self)
         super
       end
 
       def run_podfile_post_install_hooks
         super
-        CustomerIO::SwiftPackages.apply!(self)
+        CustomerIOFlutter::SwiftPackages.apply!(self)
       end
     end
   end

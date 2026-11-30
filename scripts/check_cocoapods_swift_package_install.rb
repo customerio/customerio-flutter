@@ -12,13 +12,13 @@ ios = File.expand_path(ARGV.fetch(0) { abort "usage: #{$PROGRAM_NAME} <app>/ios"
 repo = File.expand_path('..', __dir__)
 # Evaluating the podspecs registers each pod's products and subspecs.
 %w[customer_io customer_io_richpush].each { |name| Pod::Specification.from_file(File.join(repo, 'ios', "#{name}.podspec")) }
-registrations = CustomerIO::SwiftPackages.registrations
-url = CustomerIO::SwiftPackages::CUSTOMERIO_IOS_URL
+registrations = CustomerIOFlutter::SwiftPackages.registrations
+url = CustomerIOFlutter::SwiftPackages::CUSTOMERIO_IOS_URL
 failures = []
 
 lock = Pod::Lockfile.from_file(Pathname(File.join(ios, 'Podfile.lock')))
 pods = lock.pod_names
-trunk = pods.map { |name| name.split('/').first }.uniq.grep(CustomerIO::SwiftPackages::TRUNK_POD)
+trunk = pods.map { |name| name.split('/').first }.uniq.grep(CustomerIOFlutter::SwiftPackages::TRUNK_POD)
 failures << "customerio-ios CocoaPods pods installed: #{trunk.join(', ')}" unless trunk.empty?
 
 project = Xcodeproj::Project.open(File.join(ios, 'Pods', 'Pods.xcodeproj'))
@@ -30,7 +30,7 @@ registrations.each do |pod, registration|
   target = project.targets.find { |t| t.name == pod }
   # Subspec lines without the root pod (a Swift Package Manager app) give customer_io no sources, so CocoaPods makes no
   # buildable target for it and nothing to link.
-  if pod == CustomerIO::SwiftPackages::PLUGIN_POD && !pods.include?(pod) && !target.respond_to?(:package_product_dependencies)
+  if pod == CustomerIOFlutter::SwiftPackages::PLUGIN_POD && !pods.include?(pod) && !target.respond_to?(:package_product_dependencies)
     puts "#{pod} (#{subspecs.join(', ')}): nothing built (subspec lines only)"
     next
   end

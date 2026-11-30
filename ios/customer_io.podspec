@@ -69,7 +69,7 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'CUSTOMERIO_IOS_VERSION' => native_sdk_version }
   s.swift_version = '5.0'
 
-  CustomerIO::SwiftPackages.register(s,
+  CustomerIOFlutter::SwiftPackages.register(s,
     version: native_sdk_version,
     products: %w[DataPipelines MessagingInApp MessagingInbox],
     subspecs: {

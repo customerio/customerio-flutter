@@ -10,6 +10,7 @@ require 'json'
 require 'securerandom'
 require 'tmpdir'
 require 'minitest/autorun'
+require 'minitest/mock'
 require 'xcodeproj'
 begin
   require 'cocoapods'
@@ -33,9 +34,48 @@ rescue LoadError, Gem::LoadError
 end
 require_relative '../ios/cocoapods_swift_packages'
 
+# A stand-in for customerio-reactnative's ios/cocoapods_swift_packages.rb, which defines CustomerIO::SwiftPackages with
+# the same shape: one `pod install` can load both plugins (a native host embedding a Flutter module and React Native).
+module CustomerIO
+  module SwiftPackages
+    @registrations = {}
+
+    class << self
+      attr_reader :registrations
+
+      def register(spec, version:, products:, subspecs: {})
+        @registrations[spec.name] = { version: version, products: products, subspecs: subspecs }
+        ::Pod::Installer.prepend(InstallerHook) unless ::Pod::Installer.ancestors.include?(InstallerHook)
+      end
+
+      def refuse_unsupported_pods!(installer)
+        installer.calls << :react_native_validate
+      end
+
+      def apply!(installer)
+        installer.calls << :react_native_post_install
+      end
+    end
+
+    module InstallerHook
+      private
+
+      def validate_targets
+        CustomerIO::SwiftPackages.refuse_unsupported_pods!(self)
+        super
+      end
+
+      def run_podfile_post_install_hooks
+        super
+        CustomerIO::SwiftPackages.apply!(self)
+      end
+    end
+  end
+end
+
 class CocoaPodsSwiftPackagesTest < Minitest::Test
   REPO_ROOT = File.expand_path('..', __dir__)
-  URL = CustomerIO::SwiftPackages::CUSTOMERIO_IOS_URL
+  URL = CustomerIOFlutter::SwiftPackages::CUSTOMERIO_IOS_URL
   # What a plain `pod 'customer_io'` links: the root plus the default `nopush` subspec.
   BASE_PRODUCTS = %w[DataPipelines MessagingInApp MessagingInbox MessagingPush].freeze
   FCM_PRODUCTS = %w[CioFirebaseWrapper MessagingPushFCM].freeze
@@ -97,7 +137,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
   end
 
   def registrations
-    CustomerIO::SwiftPackages.registrations
+    CustomerIOFlutter::SwiftPackages.registrations
   end
 
   def project(name = 'Pods')
@@ -157,7 +197,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     # A pod that imports the plugin, as Flutter's FlutterPluginRegistrant does in an add-to-app host.
     dependent = xcconfig('FlutterPluginRegistrant', "OTHER_CFLAGS = $(inherited) #{old_flag}\n")
     untouched = xcconfig('Flutter', "OTHER_LDFLAGS = $(inherited) -framework Flutter\n")
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
 
     assert_equal({ URL => BASE_PRODUCTS }, packages(target))
     package = pods.root_object.package_references.first
@@ -175,12 +215,12 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     registrations['customer_io'] = PLUGIN
     pods = project
     target = framework(pods, 'customer_io')
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', static: false)], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io', static: false)], pods))
     target.build_configurations.each do |config|
       assert_equal ['$(inherited)', '${PODS_CONFIGURATION_BUILD_DIR}'], config.build_settings['SWIFT_INCLUDE_PATHS']
       assert_nil config.build_settings['CONFIGURATION_BUILD_DIR']
     end
-    refute_includes CustomerIO::SwiftPackages::SEARCH_PATH, 'SYMROOT'
+    refute_includes CustomerIOFlutter::SwiftPackages::SEARCH_PATH, 'SYMROOT'
   end
 
   def test_subspecs_add_their_products
@@ -188,7 +228,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     pods = project
     target = library(pods, 'customer_io')
     specs = %w[customer_io customer_io/nopush customer_io/fcm customer_io/geofence customer_io/liveactivities]
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', specs)], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io', specs)], pods))
     expected = (BASE_PRODUCTS + FCM_PRODUCTS + %w[LiveActivities LiveActivities_Attributes LiveActivities_Templates
                                                   Location LocationGeofence]).sort
     assert_equal({ URL => expected }, packages(target))
@@ -198,7 +238,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     registrations['customer_io'] = PLUGIN
     pods = project
     target = library(pods, 'customer_io')
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm-core])], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm-core])], pods))
     assert_equal({ URL => (BASE_PRODUCTS + FCM_PRODUCTS).sort }, packages(target))
   end
 
@@ -207,8 +247,8 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     pods = project
     target = library(pods, 'customer_io')
     specs = %w[customer_io customer_io/nopush customer_io/fcm customer_io/location]
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', specs)], pods))
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io', specs)], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
     assert_equal({ URL => BASE_PRODUCTS }, packages(target))
     assert_equal [URL], pods.root_object.package_references.map(&:repositoryURL)
   end
@@ -217,9 +257,9 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     pods = project
     target = library(pods, 'customer_io')
     registrations['customer_io'] = PLUGIN.merge(version: '5.3.1')
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
     registrations['customer_io'] = PLUGIN
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
     assert_equal 1, pods.root_object.package_references.size
     assert_equal '5.3.2', pods.root_object.package_references.first.requirement['version']
     assert_equal({ URL => BASE_PRODUCTS }, packages(target))
@@ -233,7 +273,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     targets = [pod_target('customer_io-library'),
                pod_target('customer_io-framework', %w[customer_io customer_io/nopush customer_io/location],
                           static: false)]
-    CustomerIO::SwiftPackages.apply!(installer(targets, pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer(targets, pods))
     assert_equal BASE_PRODUCTS, packages(plain)[URL]
     assert_equal (BASE_PRODUCTS + %w[Location]).sort, packages(with_location)[URL]
   end
@@ -247,11 +287,11 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
                pod_target('customer_io-live', %w[customer_io customer_io/liveactivities])]
     content = "OTHER_SWIFT_FLAGS = -fmodule-map-file=\"${PODS_CONFIGURATION_BUILD_DIR}/customer_io-location/customer_io.modulemap\"\n"
     app = xcconfig('Pods-Runner', content)
-    CustomerIO::SwiftPackages.apply!(installer(targets, pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer(targets, pods))
     [location, live].each do |target|
       assert_nil target.build_configurations.first.build_settings['CONFIGURATION_BUILD_DIR']
       assert_includes target.build_configurations.first.build_settings['SWIFT_INCLUDE_PATHS'],
-                      CustomerIO::SwiftPackages::SEARCH_PATH
+                      CustomerIOFlutter::SwiftPackages::SEARCH_PATH
     end
     assert_equal content, File.read(app)
     assert_includes packages(location)[URL], 'Location'
@@ -265,7 +305,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     static = library(sub, 'customer_io-library')
     dynamic = framework(sub, 'customer_io-framework')
     targets = [pod_target('customer_io-library'), pod_target('customer_io-framework', static: false)]
-    CustomerIO::SwiftPackages.apply!(installer(targets, pods, subprojects: [sub]))
+    CustomerIOFlutter::SwiftPackages.apply!(installer(targets, pods, subprojects: [sub]))
     [static, dynamic].each { |t| assert_equal BASE_PRODUCTS, packages(t)[URL] }
     assert_empty pods.root_object.package_references
     assert_equal 1, sub.root_object.package_references.size
@@ -277,7 +317,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     pods = project
     kept = library(pods, 'customer_io')
     app = xcconfig('Pods-Runner', "OTHER_CFLAGS = -fmodule-map-file=\"${PODS_CONFIGURATION_BUILD_DIR}/customer_io/customer_io.modulemap\"\n")
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods, generated: []))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods, generated: []))
     assert_empty kept.package_product_dependencies
     assert_includes File.read(app), '"${PODS_CONFIGURATION_BUILD_DIR}/customer_io.modulemap"'
   end
@@ -286,7 +326,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     registrations['customer_io'] = PLUGIN
     pods = project
     target = library(pods, 'customer_io')
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods, skip_generation: true))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods, skip_generation: true))
     assert_empty target.package_product_dependencies
   end
 
@@ -295,7 +335,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     registrations['customer_io'] = PLUGIN
     sub = project('customer_io')
     target = framework(sub, 'customer_io')
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', static: false)], nil, subprojects: [sub]))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io', static: false)], nil, subprojects: [sub]))
     assert_equal BASE_PRODUCTS, packages(target)[URL]
   end
 
@@ -303,21 +343,21 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     registrations['customer_io'] = PLUGIN
     elsewhere = library(project('Other'), 'customer_io')
     results = { 'customer_io' => InstallationResult.new(elsewhere) }
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], project, results: results))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], project, results: results))
     assert_equal BASE_PRODUCTS, packages(elsewhere)[URL]
   end
 
   def test_a_missing_or_sourceless_target_fails_with_a_message
     registrations['customer_io'] = PLUGIN
     error = assert_raises(Pod::Informative) do
-      CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], project))
+      CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], project))
     end
     assert_match(/couldn't find the Xcode target `customer_io`/, error.message)
     assert_match(%r{customerio-flutter/issues}, error.message)
 
     pods = project
     pods.new_aggregate_target('customer_io')
-    assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods)) }
+    assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods)) }
   end
 
   def test_new_objects_never_reuse_an_id
@@ -327,7 +367,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     taken = target.uuid
     ids = [taken, taken] + (1..9).map { |i| format('AAAAAAAAAAAAAAAAAAAAAAA%d', i) }
     pods.define_singleton_method(:generate_uuid) { ids.shift || SecureRandom.hex(12).upcase }
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io')], pods))
     assert_equal target, pods.objects_by_uuid[taken]
     assert_equal BASE_PRODUCTS.size, target.package_product_dependencies.size
   end
@@ -338,7 +378,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     target = framework(pods, 'customer_io_richpush')
     specs = %w[customer_io_richpush/fcm]
     targets = [pod_target('customer_io_richpush', specs, pod_name: 'customer_io_richpush', static: false)]
-    CustomerIO::SwiftPackages.apply!(installer(targets, pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer(targets, pods))
     assert_equal({ URL => %w[MessagingPushFCM] }, packages(target))
   end
 
@@ -351,7 +391,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     targets = [pod_target('customer_io', static: false),
                pod_target('customer_io_richpush', %w[customer_io_richpush/fcm], pod_name: 'customer_io_richpush',
                                                                                static: false)]
-    CustomerIO::SwiftPackages.apply!(installer(targets, pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer(targets, pods))
     assert_equal 1, pods.root_object.package_references.size
     assert_equal BASE_PRODUCTS, packages(app)[URL]
     assert_equal %w[MessagingPushFCM], packages(extension)[URL]
@@ -367,7 +407,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
                pod_target('CustomerIOLiveActivitiesAttributes', pod_name: 'CustomerIOLiveActivitiesAttributes'),
                pod_target('CustomerIOLiveActivitiesTemplates', pod_name: 'CustomerIOLiveActivitiesTemplates'),
                pod_target('CioFirebaseWrapper', pod_name: 'CioFirebaseWrapper')]
-    error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer(targets, pods)) }
+    error = assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer(targets, pods)) }
     assert_match(/CocoaPods releases: CioFirebaseWrapper, CustomerIOLiveActivitiesAttributes, CustomerIOLiveActivitiesTemplates\./,
                  error.message)
     assert_includes error.message, %q(pod 'customer_io/fcm', :path => ".symlinks/plugins/customer_io/ios")
@@ -383,7 +423,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
                pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper CioFirebaseWrapper/Core CioFirebaseWrapper/FirebaseMessaging],
                           pod_name: 'CioFirebaseWrapper')]
     registrations['customer_io_richpush'] = RICH_PUSH
-    error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
+    error = assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
     assert_includes error.message, "FirebaseMessaging comes from FlutterFire's firebase_messaging"
     refute_includes error.message, "pod 'customer_io/fcm'"
   end
@@ -397,7 +437,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     targets = [pod_target('customer_io'),
                pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
     error = assert_raises(Pod::Informative) do
-      CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project, plugin_dir: plugin_dir))
+      CustomerIOFlutter::SwiftPackages.refuse_trunk_pods!(installer(targets, project, plugin_dir: plugin_dir))
     end
     assert_includes error.message, %q(pod 'customer_io/fcm-core', :path => "../my_flutter/.ios/.symlinks/plugins/customer_io/ios")
     assert_includes error.message, %q(pod 'customer_io_richpush/fcm', :path => "../my_flutter/.ios/.symlinks/plugins/customer_io/ios")
@@ -410,7 +450,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     targets = [pod_target('customer_io'),
                pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
     error = assert_raises(Pod::Informative) do
-      CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project, plugin_dir: plugin_dir))
+      CustomerIOFlutter::SwiftPackages.refuse_trunk_pods!(installer(targets, project, plugin_dir: plugin_dir))
     end
     line = error.message[/pod 'customer_io\/fcm-core', :path => ".*?"(?=`)/]
     refute_nil line
@@ -423,7 +463,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     registrations['customer_io'] = PLUGIN
     targets = [pod_target('customer_io'),
                pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
-    error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
+    error = assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
     assert_includes error.message, %q(pod 'customer_io/fcm-core', :path => ".symlinks/plugins/customer_io/ios")
     assert_includes error.message, "Don't use `customer_io/fcm`"
   end
@@ -431,7 +471,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
   def test_the_widget_range_starts_at_the_pins_major_version
     registrations['customer_io'] = PLUGIN.merge(version: '6.1.4')
     targets = [pod_target('CustomerIOLiveActivitiesAttributes', pod_name: 'CustomerIOLiveActivitiesAttributes')]
-    error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
+    error = assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
     assert_includes error.message, '"Up to Next Major Version" from 6.0.0'
   end
 
@@ -439,7 +479,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     targets = [pod_target('customer_io'), pod_target('customer_io_richpush', pod_name: 'customer_io_richpush'),
                pod_target('FirebaseMessaging', pod_name: 'FirebaseMessaging'),
                pod_target('CustomerSupportKit', pod_name: 'CustomerSupportKit')]
-    CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project))
+    CustomerIOFlutter::SwiftPackages.refuse_trunk_pods!(installer(targets, project))
   end
 
   # With the root pod the plugin would be built twice (and the extension's push product fails to link), so it's refused.
@@ -447,7 +487,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true, 'macos' => false }))
     specs = %w[customer_io customer_io/fcm customer_io/geofence customer_io/liveactivities customer_io/nopush]
     error = assert_raises(Pod::Informative) do
-      CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io', specs)], project))
+      CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io', specs)], project))
     end
     assert_includes error.message, 'Swift Package Manager is on for this app'
     assert_includes error.message, '(customer_io, customer_io/fcm, customer_io/geofence, customer_io/liveactivities, customer_io/nopush)'
@@ -463,7 +503,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
     Pod::UI.warnings.clear if Pod::UI.respond_to?(:warnings)
     specs = %w[customer_io/fcm customer_io/location]
-    CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io', specs)], project))
+    CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io', specs)], project))
     warning = Pod::UI.warnings.last.to_s
     assert_includes warning, "lines in ios/Podfile (customer_io/fcm, customer_io/location) don't change it"
     assert_includes warning, '`customer_io/fcm` still installs FirebaseMessaging from CocoaPods'
@@ -472,7 +512,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
 
   def test_a_pod_without_sources_is_left_alone
     registrations['customer_io'] = PLUGIN
-    CustomerIO::SwiftPackages.apply!(installer([pod_target('customer_io', %w[customer_io/fcm])], project))
+    CustomerIOFlutter::SwiftPackages.apply!(installer([pod_target('customer_io', %w[customer_io/fcm])], project))
   end
 
   def test_the_plugin_pods_and_pods_that_import_them_build_the_active_architecture_in_debug
@@ -490,7 +530,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
                pod_target('FlutterPluginRegistrant', %w[FlutterPluginRegistrant], pod_name: 'FlutterPluginRegistrant',
                                                                                  static: false, dependencies: [plugin_target]),
                pod_target('Other', %w[Other], pod_name: 'Other', static: false)]
-    CustomerIO::SwiftPackages.apply!(installer(targets, pods))
+    CustomerIOFlutter::SwiftPackages.apply!(installer(targets, pods))
     debug = ->(t) { t.build_configurations.find { |c| c.name == 'Debug' }.build_settings['ONLY_ACTIVE_ARCH'] }
     release = ->(t) { t.build_configurations.find { |c| c.name == 'Release' }.build_settings['ONLY_ACTIVE_ARCH'] }
     assert_equal %w[YES YES NO], [plugin, registrant, other].map(&debug)
@@ -501,16 +541,16 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
     install = installer([pod_target('customer_io')], project)
     hint = 'Run it from the ios folder instead'
-    error = Dir.chdir(@dir) { assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_unsupported_pods!(install) } }
+    error = Dir.chdir(@dir) { assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(install) } }
     assert_includes error.message, hint
-    error = Dir.chdir(@ios) { assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_unsupported_pods!(install) } }
+    error = Dir.chdir(@ios) { assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(install) } }
     refute_includes error.message, hint
   end
 
   def test_the_swift_package_manager_refusal_names_no_gradle_keys_without_module_subspecs
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
     error = assert_raises(Pod::Informative) do
-      CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project))
+      CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project))
     end
     refute_includes error.message, 'gradle.properties'
     refute_includes error.message, 'firebase_messaging'
@@ -521,26 +561,26 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     mod = File.join(@dir, 'my_flutter')
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => false }), mod)
     plugin_dir = File.join(mod, '.ios', '.symlinks', 'plugins', 'customer_io', 'ios')
-    CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project, plugin_dir: plugin_dir))
+    CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project, plugin_dir: plugin_dir))
   end
 
   def test_a_plugin_pod_linked_some_other_way_is_not_refused
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
-    CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project,
+    CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project,
                                                                  plugin_dir: File.join(@dir, 'vendor', 'customer_io', 'ios')))
   end
 
   def test_rich_push_alone_is_fine_with_swift_package_manager
     write_plugins_dependencies(JSON.generate('swift_package_manager_enabled' => { 'ios' => true }))
     targets = [pod_target('customer_io_richpush', %w[customer_io_richpush/fcm], pod_name: 'customer_io_richpush')]
-    CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer(targets, project))
+    CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer(targets, project))
   end
 
   def test_the_plugin_pod_is_fine_without_swift_package_manager
     [nil, '{}', '{"swift_package_manager_enabled":{"ios":false}}'].each do |content|
       FileUtils.rm_f(File.join(@dir, '.flutter-plugins-dependencies'))
       write_plugins_dependencies(content) if content
-      CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project))
+      CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer([pod_target('customer_io')], project))
     end
   end
 
@@ -580,13 +620,13 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
 
   def test_trunk_pods_are_refused_before_cocoapods_validates_targets
     install = FakeInstaller.new([pod_target('CioFirebaseWrapper', pod_name: 'CioFirebaseWrapper')])
-    install.singleton_class.prepend(CustomerIO::SwiftPackages::InstallerHook)
+    install.singleton_class.prepend(CustomerIOFlutter::SwiftPackages::InstallerHook)
     error = assert_raises(Pod::Informative) { install.send(:validate_targets) }
     assert_match(/customer_io_richpush\/fcm/, error.message)
     assert_nil install.validated
 
     clean = FakeInstaller.new([pod_target('customer_io')])
-    clean.singleton_class.prepend(CustomerIO::SwiftPackages::InstallerHook)
+    clean.singleton_class.prepend(CustomerIOFlutter::SwiftPackages::InstallerHook)
     clean.send(:validate_targets)
     assert clean.validated
   end
@@ -601,9 +641,84 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     install.define_singleton_method(:target_installation_results) { nil }
     support = File.join(@ios, 'Pods', 'Target Support Files')
     install.define_singleton_method(:sandbox) { Sandbox.new(support) }
-    install.singleton_class.prepend(CustomerIO::SwiftPackages::InstallerHook)
+    install.singleton_class.prepend(CustomerIOFlutter::SwiftPackages::InstallerHook)
     install.send(:run_podfile_post_install_hooks)
     assert_equal BASE_PRODUCTS.size, target.package_product_dependencies.size
+  end
+
+  # Swaps Pod::Installer for a class recording CocoaPods' two steps, so both plugins' hooks go onto it through their own
+  # registration code.
+  def with_pod_installer
+    original = Pod.const_get(:Installer, false) if Pod.const_defined?(:Installer, false)
+    Pod.send(:remove_const, :Installer) if original
+    installer_class = Class.new do
+      attr_reader :calls
+
+      def initialize
+        @calls = []
+      end
+
+      private
+
+      def validate_targets
+        @calls << :cocoapods_validate
+      end
+
+      def run_podfile_post_install_hooks
+        @calls << :cocoapods_post_install
+      end
+    end
+    Pod.const_set(:Installer, installer_class)
+    yield installer_class
+  ensure
+    Pod.send(:remove_const, :Installer)
+    Pod.const_set(:Installer, original) if original
+  end
+
+  def test_react_native_plugin_in_the_same_install_keeps_its_own_registrations_and_hook
+    react_native = CustomerIO::SwiftPackages
+    react_native.registrations.clear
+    flutter = CustomerIOFlutter::SwiftPackages
+    with_pod_installer do |installer_class|
+      flutter.register(Spec.new('customer_io'), **PLUGIN)
+      react_native.register(Spec.new('customerio-reactnative'), version: '5.4.0', products: %w[DataPipelines])
+      flutter.register(Spec.new('customer_io_richpush'), version: '5.3.2', products: [], subspecs: { 'fcm' => %w[MessagingPushFCM] })
+
+      assert_equal %w[customer_io customer_io_richpush], flutter.registrations.keys
+      assert_equal %w[customerio-reactnative], react_native.registrations.keys
+      assert_includes installer_class.ancestors, flutter::InstallerHook
+      assert_includes installer_class.ancestors, react_native::InstallerHook
+
+      install = installer_class.new
+      flutter.stub(:refuse_unsupported_pods!, ->(i) { i.calls << :flutter_validate }) do
+        flutter.stub(:apply!, ->(i) { i.calls << :flutter_post_install }) do
+          install.send(:validate_targets)
+          install.send(:run_podfile_post_install_hooks)
+        end
+      end
+      assert_equal %i[react_native_validate flutter_validate cocoapods_validate
+                      cocoapods_post_install flutter_post_install react_native_post_install], install.calls
+    end
+  ensure
+    react_native.registrations.clear
+  end
+
+  # Ruby 2.6's require_relative loads the file again when a podspec reaches it by another path.
+  def test_a_second_load_through_another_path_keeps_the_registrations_and_the_hook
+    registrations['customer_io'] = PLUGIN
+    before = registrations
+    hook = CustomerIOFlutter::SwiftPackages::InstallerHook
+    linked = File.join(@dir, 'plugin-ios')
+    File.symlink(File.join(REPO_ROOT, 'ios'), linked)
+    verbose = $VERBOSE
+    $VERBOSE = false # Ruby warns about a redefined constant unless warnings are off
+    assert_output('', '') { load File.join(linked, 'cocoapods_swift_packages.rb') }
+
+    assert_same before, registrations
+    assert_equal({ 'customer_io' => PLUGIN }, registrations)
+    assert_same hook, CustomerIOFlutter::SwiftPackages::InstallerHook
+  ensure
+    $VERBOSE = verbose
   end
 
   # The real podspecs
@@ -624,7 +739,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
   def test_the_plugin_podspec_installs_no_customer_io_pod_and_registers_the_pin
     spec = podspec('customer_io')
     names = all_dependencies(spec)
-    assert_empty names.grep(CustomerIO::SwiftPackages::TRUNK_POD)
+    assert_empty names.grep(CustomerIOFlutter::SwiftPackages::TRUNK_POD)
     assert_equal %w[FirebaseMessaging Flutter], names.sort
     assert_equal %w[fcm fcm-core geofence liveactivities location nopush], spec.subspecs.map(&:base_name).sort
     assert_equal ['nopush'], spec.default_subspecs
