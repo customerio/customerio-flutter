@@ -136,7 +136,7 @@ module CustomerIO
           customer_io gets customerio-ios from its Swift package, so it can't be installed together with these pods from customerio-ios's CocoaPods releases: #{trunk.join(', ')}.
           Remove the Podfile lines that add them, then run `pod install` again:
           - App target: remove any `pod 'CustomerIO/...'` or `pod 'CioFirebaseWrapper...'` line. #{app_target_advice(installer)}
-          - Notification Service Extension: use `pod 'customer_io_richpush/fcm', :path => '#{plugin_pod_path(installer)}'`.
+          - Notification Service Extension: use `pod 'customer_io_richpush/fcm', :path => #{plugin_pod_path(installer)}`.
           - Live Activity widget: remove `pod 'CustomerIOLiveActivitiesAttributes'` and `pod 'CustomerIOLiveActivitiesTemplates'` (and the widget's `target` block if nothing else is left in it). In Xcode, select your project, open Package Dependencies, click +, enter #{CUSTOMERIO_IOS_URL}, choose "Up to Next Major Version" from #{widget_minimum_version}, and add the LiveActivities_Attributes and LiveActivities_Templates products to the widget target.
           Migration guide: #{MIGRATION_GUIDE}
         MSG
@@ -149,7 +149,7 @@ module CustomerIO
         return if pod_targets.empty?
 
         root = installation_root(installer)
-        project = flutter_project_for(File.expand_path(installer.sandbox.pod_dir(PLUGIN_POD).to_s, root.to_s))
+        project = flutter_project_for(plugin_pod_dir(installer, PLUGIN_POD))
         return unless project && flutter_swift_package_manager_enabled?(project)
 
         names = pod_targets.flat_map { |t| t.specs.map(&:name) }.uniq.sort
@@ -224,30 +224,32 @@ module CustomerIO
             '(customerio_location_enabled, customerio_geofence_enabled, customerio_live_activities_enabled).'
         elsif firebase_wrapper_core_only?(installer)
           "For FCM with FirebaseMessaging from your app (what `CioFirebaseWrapper/Core` did), use `pod " \
-            "'customer_io/fcm-core', :path => '#{plugin_pod_path(installer)}'`: it links MessagingPushFCM and CioFirebaseWrapper " \
+            "'customer_io/fcm-core', :path => #{plugin_pod_path(installer)}`: it links MessagingPushFCM and CioFirebaseWrapper " \
             "without the FirebaseMessaging pod. Don't use `customer_io/fcm`, which adds that pod, a second Firebase. " \
             'For Location, LocationGeofence and LiveActivities, use the `location`, `geofence` and `liveactivities` ' \
             'subspecs.'
         else
           "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => " \
-            "'#{plugin_pod_path(installer)}'` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \
+            "#{plugin_pod_path(installer)}` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \
             "brings FirebaseMessaging, as CioFirebaseWrapper's pod did. For Location, LocationGeofence and " \
             'LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.'
         end
       end
 
-      # The folder this install takes the plugin's pods from (both podspecs live in it), or nil when neither is installed.
-      def plugin_pod_dir(installer)
-        name = registrations.keys.find { |pod| installer.pod_targets.any? { |t| t.pod_name == pod } }
+      # The folder this install takes the plugin's pods from (both podspecs live in it): the given pod's, or else the first
+      # of ours in the install; nil when neither is installed.
+      def plugin_pod_dir(installer, name = nil)
+        name ||= registrations.keys.find { |pod| installer.pod_targets.any? { |t| t.pod_name == pod } }
         name && File.expand_path(installer.sandbox.pod_dir(name).to_s, File.expand_path(installation_root(installer).to_s))
       end
 
-      # That folder relative to the Podfile, for the Podfile lines a message suggests.
+      # That folder relative to the Podfile, as a Ruby string literal for the Podfile lines a message suggests (`dump`
+      # escapes quotes in folder names).
       def plugin_pod_path(installer)
         pod_dir = plugin_pod_dir(installer)
-        return POD_PATH unless pod_dir
+        return POD_PATH.dump unless pod_dir
 
-        Pathname.new(pod_dir).relative_path_from(Pathname.new(File.expand_path(installation_root(installer).to_s))).to_s
+        Pathname.new(pod_dir).relative_path_from(Pathname.new(File.expand_path(installation_root(installer).to_s))).to_s.dump
       end
 
       # Whether Flutter builds the plugin with Swift Package Manager in the project that linked this plugin's pods.

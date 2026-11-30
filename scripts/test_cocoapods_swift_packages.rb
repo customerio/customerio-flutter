@@ -370,8 +370,8 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_unsupported_pods!(installer(targets, pods)) }
     assert_match(/CocoaPods releases: CioFirebaseWrapper, CustomerIOLiveActivitiesAttributes, CustomerIOLiveActivitiesTemplates\./,
                  error.message)
-    assert_includes error.message, "pod 'customer_io/fcm', :path => '.symlinks/plugins/customer_io/ios'"
-    assert_includes error.message, "pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios'"
+    assert_includes error.message, %q(pod 'customer_io/fcm', :path => ".symlinks/plugins/customer_io/ios")
+    assert_includes error.message, %q(pod 'customer_io_richpush/fcm', :path => ".symlinks/plugins/customer_io/ios")
     assert_includes error.message, '"Up to Next Major Version" from 5.0.0'
     assert_includes error.message, 'LiveActivities_Attributes and LiveActivities_Templates'
     assert_includes error.message, 'doc/migrate-5-to-6.md'
@@ -399,8 +399,24 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     error = assert_raises(Pod::Informative) do
       CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project, plugin_dir: plugin_dir))
     end
-    assert_includes error.message, "pod 'customer_io/fcm-core', :path => '../my_flutter/.ios/.symlinks/plugins/customer_io/ios'"
-    assert_includes error.message, "pod 'customer_io_richpush/fcm', :path => '../my_flutter/.ios/.symlinks/plugins/customer_io/ios'"
+    assert_includes error.message, %q(pod 'customer_io/fcm-core', :path => "../my_flutter/.ios/.symlinks/plugins/customer_io/ios")
+    assert_includes error.message, %q(pod 'customer_io_richpush/fcm', :path => "../my_flutter/.ios/.symlinks/plugins/customer_io/ios")
+  end
+
+  # A folder name with a quote still gives a Podfile line Ruby can read.
+  def test_suggested_paths_are_valid_ruby_strings
+    registrations['customer_io'] = PLUGIN
+    plugin_dir = File.join(@dir, "Client's Flutter", '.ios', '.symlinks', 'plugins', 'customer_io', 'ios')
+    targets = [pod_target('customer_io'),
+               pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
+    error = assert_raises(Pod::Informative) do
+      CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project, plugin_dir: plugin_dir))
+    end
+    line = error.message[/pod 'customer_io\/fcm-core', :path => ".*?"(?=`)/]
+    refute_nil line
+    path = nil
+    eval("path = #{line.split(':path => ', 2)[1]}", binding, __FILE__, __LINE__) # rubocop:disable Security/Eval
+    assert_equal "../Client's Flutter/.ios/.symlinks/plugins/customer_io/ios", path
   end
 
   def test_trunk_advice_for_cio_firebase_wrapper_core_does_not_add_cocoapods_firebase
@@ -408,7 +424,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     targets = [pod_target('customer_io'),
                pod_target('CioFirebaseWrapper', %w[CioFirebaseWrapper/Core], pod_name: 'CioFirebaseWrapper')]
     error = assert_raises(Pod::Informative) { CustomerIO::SwiftPackages.refuse_trunk_pods!(installer(targets, project)) }
-    assert_includes error.message, "pod 'customer_io/fcm-core', :path => '.symlinks/plugins/customer_io/ios'"
+    assert_includes error.message, %q(pod 'customer_io/fcm-core', :path => ".symlinks/plugins/customer_io/ios")
     assert_includes error.message, "Don't use `customer_io/fcm`"
   end
 

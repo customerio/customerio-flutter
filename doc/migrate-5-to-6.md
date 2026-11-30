@@ -148,7 +148,8 @@ are the widget's two, neither of the plugin's podspecs runs, so nothing warns yo
    `5.0.0`, and click **Add Package**.
 4. Add the **LiveActivities_Attributes** and **LiveActivities_Templates** products to your widget target.
 5. Run `pod install`. CocoaPods removes its integration from the widget target. If no target needs CocoaPods any more,
-   Flutter then prints how to remove CocoaPods from the project.
+   you can remove CocoaPods from the project: see
+   [How to remove CocoaPods integration](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers#how-to-remove-cocoapods-integration).
 
 Your widget's Swift code doesn't change: it still imports `CioLiveActivities_Templates` and
 `CioLiveActivities_Attributes`.
