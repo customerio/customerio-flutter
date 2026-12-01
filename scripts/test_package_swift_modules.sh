@@ -80,8 +80,10 @@ EOF
     --original https://github.com/customerio/customerio-ios.git --mirror "$work/customerio-ios"
 
   local output linked
-  if ! output=$(cd / && env -u PWD "$@" swift build --package-path "$root/workspace" --scratch-path "$root/build" \
-      --manifest-cache none --target customer_io 2>&1); then
+  # Only the case's own variables: none inherited from the shell running the test.
+  if ! output=$(cd / && env -u PWD -u CIO_LOCATION -u CIO_GEOFENCE -u CIO_LIVE_ACTIVITIES "$@" \
+      swift build --package-path "$root/workspace" --scratch-path "$root/build" --manifest-cache none \
+      --target customer_io 2>&1); then
     echo "FAIL $name: the build failed"
     echo "$output"
     failures=$((failures + 1))
@@ -103,6 +105,9 @@ check geofence-implies-location 'Location LocationGeofence' 'customerio_geofence
 check monorepo-root-is-ignored '' 'org.gradle.jvmargs=-Xmx4g' \
   $'customerio_location_enabled=true\ncustomerio_live_activities_enabled=true'
 check environment-variable-without-the-key 'Location' 'org.gradle.jvmargs=-Xmx4g' '' -- CIO_LOCATION=true
+# An iOS-only app has no android/gradle.properties: a file above it isn't the app's, so only the variables count.
+check ios-only-app-ignores-a-file-above-it '' - 'customerio_location_enabled=true'
+check ios-only-app-uses-the-environment 'Location' - 'customerio_location_enabled=false' -- CIO_LOCATION=true
 check gradle-properties-over-environment '' 'customerio_location_enabled=false' '' -- CIO_LOCATION=true
 
 if ((failures)); then

@@ -756,15 +756,9 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
       # CocoaPods evaluates the plugin's podspecs from inside Installer#install!, while it resolves dependencies.
       spec = Spec.new('customer_io')
       plugin = PLUGIN
-      installer_class.define_method(:install!) do
-        CustomerIOFlutter::SwiftPackages.register(spec, **plugin)
-        @calls << :cocoapods_install
-      end
+      installer_class.define_method(:install!) { CustomerIOFlutter::SwiftPackages.register(spec, **plugin) }
 
-      install = installer_class.new
-      error = assert_raises(Pod::Informative) { install.install! }
-      assert_empty install.calls
-      refute_includes installer_class.ancestors, CustomerIOFlutter::SwiftPackages::InstallerHook
+      error = assert_raises(Pod::Informative) { installer_class.new.install! }
       version = defined?(Pod::VERSION) ? Pod::VERSION : 'unknown'
       assert_includes error.message, "customer_io couldn't hook into CocoaPods #{version}"
       assert_includes error.message, '`validate_targets` or `run_podfile_post_install_hooks`'

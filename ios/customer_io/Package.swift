@@ -44,10 +44,7 @@ func readProperty(_ key: String, from path: String) -> String? {
     return nil
 }
 
-/// The nearest android/gradle.properties at or above `startDir`, checking up to 15 folders. The walk works on the
-/// path string: Flutter evaluates this manifest at `<app>/ios/Flutter/ephemeral/Packages/.packages/customer_io`, a
-/// symlink into the pub cache, so resolving `..` on disk would leave the app. Stopping at the nearest file keeps an
-/// app from taking a key from another project's gradle.properties higher up, such as a monorepo root's.
+/// The nearest android/gradle.properties at or above `startDir`, checking up to 15 folders.
 func nearestGradleProperties(from startDir: String) -> String? {
     var dir = startDir
     for _ in 0..<15 {
@@ -64,13 +61,25 @@ func nearestGradleProperties(from startDir: String) -> String? {
 
 let environment = ProcessInfo.processInfo.environment
 
-/// The app's android/gradle.properties. Starting from this package's own path in the app finds it however the build
-/// was started (Xcode opened from the Dock, `xcodebuild` run from another folder). The folder the build started in
-/// (PWD, then the current directory) is the fallback for a layout where that path isn't inside the app.
-let gradleProperties = [Context.packageDirectory, environment["PWD"], FileManager.default.currentDirectoryPath]
-    .lazy
-    .compactMap { $0.flatMap(nearestGradleProperties) }
-    .first
+/// The app's android/gradle.properties, or nil when the app has none. Flutter evaluates this manifest at
+/// `<app>/ios/Flutter/ephemeral/Packages/.packages/customer_io`, a symlink into the pub cache, and Xcode and SwiftPM
+/// keep that path in Context.packageDirectory however the build was started (Xcode opened from the Dock, `xcodebuild`
+/// run from another folder). So the app's folder comes from that path as a string: resolving `..` on disk would leave
+/// the app for the pub cache, and an app without the file (an iOS-only app) doesn't take another project's from a
+/// folder above it. Outside that layout, the nearest file above the folder the build started in (PWD, then the
+/// current directory) is used.
+let gradleProperties: String? = {
+    let packageDirectory = Context.packageDirectory
+    let flutterPackages = "/ios/Flutter/ephemeral/Packages/.packages/"
+    if let range = packageDirectory.range(of: flutterPackages, options: .backwards) {
+        let path = String(packageDirectory[..<range.lowerBound]) + "/android/gradle.properties"
+        return FileManager.default.fileExists(atPath: path) ? path : nil
+    }
+    return [environment["PWD"], FileManager.default.currentDirectoryPath]
+        .lazy
+        .compactMap { $0.flatMap(nearestGradleProperties) }
+        .first
+}()
 
 /// Whether an optional module is turned on: by its key in the app's android/gradle.properties, or, when that file
 /// doesn't set the key, by its environment variable. Off when neither says so.
