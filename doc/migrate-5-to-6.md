@@ -243,14 +243,23 @@ version the plugin pins.
 A release build or archive fails with this error for one or more `Customer.io_<module>` targets, such as
 `Customer.io_CioDataPipelines` or `Customer.io_CioMessagingPushFCM`. These are the resource bundles of customerio-ios's
 Swift package, which carry each module's privacy manifest. Xcode signs Swift package targets automatically, so they fail
-only when the build command passes one signing identity to every target, for example:
+only when the build command passes one signing identity to every target, even if your project uses automatic
+signing, for example:
 
 - `FLUTTER_XCODE_CODE_SIGN_IDENTITY` set for `flutter build ipa` or `flutter build ios` (Flutter passes
   `FLUTTER_XCODE_*` variables to `xcodebuild` as build settings);
 - fastlane `gym` or `build_app` with `codesigning_identity`;
 - `xcodebuild ... CODE_SIGN_IDENTITY=...`.
 
-To keep the build-wide identity, pass `CODE_SIGN_STYLE=Manual` with it (`FLUTTER_XCODE_CODE_SIGN_STYLE=Manual`,
+The simplest fix is to drop the build-wide identity:
+
+- Pass only your team (`FLUTTER_XCODE_DEVELOPMENT_TEAM=TEAMID`, or `DEVELOPMENT_TEAM=TEAMID` on the `xcodebuild`
+  command line) and let Xcode sign the bundles automatically.
+- Set the identity on your app's targets in the Xcode project instead of on the command line. Settings in `ios/Podfile`
+  or your Xcode project don't reach Swift package targets, so the bundles keep Xcode's automatic signing.
+
+If every target in your app, extensions included, already has a provisioning profile set, you can keep the build-wide
+identity instead. Pass `CODE_SIGN_STYLE=Manual` with it (`FLUTTER_XCODE_CODE_SIGN_STYLE=Manual`,
 `xcargs: "CODE_SIGN_STYLE=Manual"` in `gym`, or `CODE_SIGN_STYLE=Manual` on the `xcodebuild` command line), and give the
 identity's full name as Keychain Access shows it, for example:
 
@@ -260,18 +269,12 @@ FLUTTER_XCODE_CODE_SIGN_IDENTITY="Apple Distribution: Your Company (TEAMID)" \
 flutter build ipa
 ```
 
-Xcode then signs the bundles with that identity, and your app's provisioning profile stays the same. A generic name such
-as `Apple Development` still fails, even with `CODE_SIGN_STYLE=Manual`.
+A generic name such as `Apple Development` still fails, even with `CODE_SIGN_STYLE=Manual`. `CODE_SIGN_STYLE` on the
+command line applies to every target, so a target that signs automatically then fails with
+`requires a provisioning profile`.
 
-Or drop the build-wide identity:
-
-- Pass only your team (`FLUTTER_XCODE_DEVELOPMENT_TEAM=TEAMID`, or `DEVELOPMENT_TEAM=TEAMID` on the `xcodebuild`
-  command line) and let Xcode sign the bundles automatically.
-- Set the identity on your app's targets in the Xcode project instead of on the command line. Settings in `ios/Podfile`
-  or your Xcode project don't reach Swift package targets, so the bundles keep Xcode's automatic signing.
-
-`flutter build ipa` passes no signing identity of its own, with or without `--export-options-plist`, and Xcode's
-automatic signing isn't affected.
+`flutter build ipa` passes no signing identity of its own, with or without `--export-options-plist`, so a build that
+doesn't set one needs no change.
 
 With Swift Package Manager on, these bundles came from customerio-ios's Swift package before 6.0.0 too. With CocoaPods
 the error is new in 6.0.0: the old pods' resource bundles didn't need signing.
