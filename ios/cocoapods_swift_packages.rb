@@ -66,26 +66,23 @@ module CustomerIOFlutter
 
       def install_hook
         return unless defined?(::Pod::Installer)
-        return if ::Pod::Installer.ancestors.include?(InstallerHook) ||
-                  ::Pod::Installer.ancestors.include?(UnsupportedCocoaPods)
+        return if ::Pod::Installer.ancestors.include?(InstallerHook)
 
         # Without the hook, customer_io gets no customerio-ios package and the app fails to build much later with
-        # `no such module`. The install stops instead, from Installer#install!: an error raised here, while CocoaPods
-        # evaluates the podspec, would read as an invalid podspec, and commands that only read the podspec don't need
-        # the hook.
-        if missing_hook_steps.empty?
-          ::Pod::Installer.prepend(InstallerHook)
-        else
-          ::Pod::Installer.prepend(UnsupportedCocoaPods)
-        end
+        # `no such module`. CocoaPods evaluates this podspec from inside Installer#install!, so no override of a step
+        # that has already started can stop that install: it stops here, and CocoaPods reports the podspec as invalid
+        # with this message.
+        raise ::Pod::Informative, unsupported_cocoapods_message unless missing_hook_steps.empty?
+
+        ::Pod::Installer.prepend(InstallerHook)
       end
 
       def unsupported_cocoapods_message
         version = defined?(::Pod::VERSION) ? ::Pod::VERSION : 'unknown'
         "customer_io couldn't hook into CocoaPods #{version}: its installer has no " \
           "#{missing_hook_steps.map { |step| "`#{step}`" }.join(' or ')} step, which customer_io uses to add the " \
-          'customerio-ios Swift package to its pods. Without it, the app fails to build with ' \
-          "`no such module 'CioDataPipelines'`. customer_io is tested with CocoaPods #{TESTED_COCOAPODS.join(' and ')}; " \
+          'customerio-ios Swift package to its pods. Without it, the build fails with `no such module` for ' \
+          "customerio-ios's modules. customer_io is tested with CocoaPods #{TESTED_COCOAPODS.join(' and ')}; " \
           "use one of those, or report this at #{ISSUES} with your CocoaPods version."
       end
 
@@ -452,13 +449,6 @@ module CustomerIOFlutter
       def run_podfile_post_install_hooks
         super
         CustomerIOFlutter::SwiftPackages.apply!(self)
-      end
-    end
-
-    # In place of InstallerHook on a CocoaPods version without its steps: stops the install before it starts.
-    module UnsupportedCocoaPods
-      def install!
-        raise ::Pod::Informative, CustomerIOFlutter::SwiftPackages.unsupported_cocoapods_message
       end
     end
   end

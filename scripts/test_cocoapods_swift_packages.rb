@@ -697,10 +697,6 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
       def initialize
         @calls = []
       end
-
-      def install!
-        @calls << :cocoapods_install
-      end
     end
     if hook_steps
       installer_class.class_eval do
@@ -751,19 +747,18 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     react_native.registrations.clear
   end
 
-  def test_cocoapods_without_the_hook_steps_stops_the_install_with_the_reason
+  def test_cocoapods_without_the_hook_steps_stops_the_install_that_loads_the_podspec
     with_pod_installer(hook_steps: false) do |installer_class|
-      # The podspec still evaluates; only the install stops.
-      CustomerIOFlutter::SwiftPackages.register(Spec.new('customer_io'), **PLUGIN)
+      # CocoaPods evaluates the plugin's podspecs from inside Installer#install!, while it resolves dependencies.
+      spec = Spec.new('customer_io')
+      plugin = PLUGIN
+      installer_class.define_method(:install!) { CustomerIOFlutter::SwiftPackages.register(spec, **plugin) }
 
-      refute_includes installer_class.ancestors, CustomerIOFlutter::SwiftPackages::InstallerHook
-      install = installer_class.new
-      error = assert_raises(Pod::Informative) { install.install! }
-      assert_empty install.calls
+      error = assert_raises(Pod::Informative) { installer_class.new.install! }
       version = defined?(Pod::VERSION) ? Pod::VERSION : 'unknown'
       assert_includes error.message, "customer_io couldn't hook into CocoaPods #{version}"
       assert_includes error.message, '`validate_targets` or `run_podfile_post_install_hooks`'
-      assert_includes error.message, "no such module 'CioDataPipelines'"
+      assert_includes error.message, "`no such module` for customerio-ios's modules"
       assert_includes error.message, 'CocoaPods 1.16.2 and 1.17.0'
       assert_includes error.message, 'https://github.com/customerio/customerio-flutter/issues'
     end
