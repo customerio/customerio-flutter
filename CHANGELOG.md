@@ -1,3 +1,9 @@
+## [6.0.1](https://github.com/customerio/customerio-flutter/compare/6.0.0...6.0.1) (2026-12-01)
+
+### Bug Fixes
+
+* rewrite module map paths when the project path has brackets ([#454](https://github.com/customerio/customerio-flutter/issues/454)) ([48cb292](https://github.com/customerio/customerio-flutter/commit/48cb292416715b2026cdc7bd3abe318ae030c291))
+
 ## [6.0.0](https://github.com/customerio/customerio-flutter/compare/5.3.1...6.0.0) (2026-11-30)
 
 ### ⚠ BREAKING CHANGES
