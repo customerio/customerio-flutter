@@ -12,8 +12,10 @@ import Foundation
 //      customerio_location_enabled=true
 //      customerio_geofence_enabled=true
 //      customerio_live_activities_enabled=true
+//    Swift Package Manager caches what this file evaluates to and doesn't notice a change to gradle.properties, so
+//    after changing a key, delete ~/Library/Caches/org.swift.swiftpm/manifests before building again.
 //
-// 2. Set an environment variable (required for Flutter add-to-app modules or custom project structures):
+// 2. Set an environment variable (for an app without the key in android/gradle.properties):
 //      CIO_LOCATION=true flutter build ios
 //      CIO_GEOFENCE=true flutter build ios
 //      CIO_LIVE_ACTIVITIES=true flutter build ios
@@ -42,43 +44,41 @@ func readProperty(_ key: String, from path: String) -> String? {
     return nil
 }
 
-/// Walks up the directory tree from `startDir` looking for android/gradle.properties
-/// and reads the given key if found. Combines search and read into a single pass to
-/// avoid redundant file I/O. Checks up to 15 parent directories for monorepo support.
-func readGradleProperty(_ key: String, from startDir: String) -> String? {
-    var dir = URL(fileURLWithPath: startDir).standardized
+/// The nearest android/gradle.properties at or above `startDir`, checking up to 15 folders. The walk works on the
+/// path string: Flutter evaluates this manifest at `<app>/ios/Flutter/ephemeral/Packages/.packages/customer_io`, a
+/// symlink into the pub cache, so resolving `..` on disk would leave the app. Stopping at the nearest file keeps an
+/// app from taking a key from another project's gradle.properties higher up, such as a monorepo root's.
+func nearestGradleProperties(from startDir: String) -> String? {
+    var dir = startDir
     for _ in 0..<15 {
-        let candidate = dir.appendingPathComponent("android/gradle.properties").path
-        if let value = readProperty(key, from: candidate) {
-            return value
+        let candidate = (dir as NSString).appendingPathComponent("android/gradle.properties")
+        if FileManager.default.fileExists(atPath: candidate) {
+            return candidate
         }
-        let parent = dir.deletingLastPathComponent()
-        if parent.path == dir.path { break }
+        let parent = (dir as NSString).deletingLastPathComponent
+        if parent == dir || parent.isEmpty { break }
         dir = parent
     }
     return nil
 }
 
-/// Determines whether an optional module should be included.
-/// Checks gradle.properties first (file-based, persistent), then falls back to environment variable.
-/// Returns false if no configuration is found — every module using this is opt-in.
+let environment = ProcessInfo.processInfo.environment
+
+/// The app's android/gradle.properties. Starting from this package's own path in the app finds it however the build
+/// was started (Xcode opened from the Dock, `xcodebuild` run from another folder). The folder the build started in
+/// (PWD, then the current directory) is the fallback for a layout where that path isn't inside the app.
+let gradleProperties = [Context.packageDirectory, environment["PWD"], FileManager.default.currentDirectoryPath]
+    .lazy
+    .compactMap { $0.flatMap(nearestGradleProperties) }
+    .first
+
+/// Whether an optional module is turned on: by its key in the app's android/gradle.properties, or, when that file
+/// doesn't set the key, by its environment variable. Off when neither says so.
 func isModuleEnabled(propertyKey: String, envKey: String) -> Bool {
-    let env = ProcessInfo.processInfo.environment
-
-    // 1. Try gradle.properties via PWD (preserves symlink path in Flutter's SPM structure).
-    if let pwd = env["PWD"],
-       let value = readGradleProperty(propertyKey, from: pwd) {
+    if let path = gradleProperties, let value = readProperty(propertyKey, from: path) {
         return value.lowercased() == "true"
     }
-
-    // 2. Try gradle.properties via FileManager cwd (resolves symlinks; works for direct CLI usage).
-    let cwd = FileManager.default.currentDirectoryPath
-    if let value = readGradleProperty(propertyKey, from: cwd) {
-        return value.lowercased() == "true"
-    }
-
-    // 3. Fallback: environment variable (required for add-to-app modules and custom project layouts).
-    return env[envKey]?.lowercased() == "true"
+    return environment[envKey]?.lowercased() == "true"
 }
 
 /// Whether the Geofence module should be included (opt-in).

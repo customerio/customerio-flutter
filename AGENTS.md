@@ -16,6 +16,7 @@ Run from the repo root.
 - Analyze: `flutter analyze`. The lint workflow runs it on ubuntu after the setup above. Without that setup, the root analyze reports errors under `apps/`. On macOS, `flutter pub get` in `apps/flutter_sample_spm` also generates the gitignored `apps/flutter_sample_spm/build/`, which analyze then reports and CI does not.
 - Test: `flutter test`
 - Regenerate the API baseline: `./scripts/extract_api.sh`. It fails unless the installed Flutter version equals the one in `scripts/api-extraction-flutter-version.txt`.
+- Test which optional modules `ios/customer_io/Package.swift` links (Location, Geofence, Live Activities): `./scripts/test_package_swift_modules.sh` (macOS with Xcode; no network).
 - Check for API changes: `./scripts/check_api_changes.sh`. Put Flutter's bundled `dart` ahead of any other `dart` on `PATH`. With an older Homebrew Dart first, it exits 2 with "API extraction failed".
 
 ## Conventions

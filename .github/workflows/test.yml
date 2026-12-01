@@ -21,6 +21,14 @@ jobs:
     - name: Run Flutter tests
       run: flutter test
   
+  # Which optional modules ios/customer_io/Package.swift links, with SwiftPM and Flutter's package layout.
+  package_swift_modules:
+    runs-on: macos-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Test Package.swift optional modules
+      run: ./scripts/test_package_swift_modules.sh
+
   test_publish:
     runs-on: ubuntu-latest
     steps:
