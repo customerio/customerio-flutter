@@ -697,10 +697,6 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
       def initialize
         @calls = []
       end
-
-      def install!
-        @calls << :cocoapods_install
-      end
     end
     if hook_steps
       installer_class.class_eval do

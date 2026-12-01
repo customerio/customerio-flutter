@@ -62,17 +62,18 @@ func nearestGradleProperties(from startDir: String) -> String? {
 let environment = ProcessInfo.processInfo.environment
 
 /// The app's android/gradle.properties, or nil when the app has none. Flutter evaluates this manifest at
-/// `<app>/ios/Flutter/ephemeral/Packages/.packages/customer_io`, a symlink into the pub cache, and Xcode and SwiftPM
+/// `<ios folder>/Flutter/ephemeral/Packages/.packages/customer_io`, a symlink into the pub cache, and Xcode and SwiftPM
 /// keep that path in Context.packageDirectory however the build was started (Xcode opened from the Dock, `xcodebuild`
-/// run from another folder). So the app's folder comes from that path as a string: resolving `..` on disk would leave
-/// the app for the pub cache, and an app without the file (an iOS-only app) doesn't take another project's from a
-/// folder above it. Outside that layout, the nearest file above the folder the build started in (PWD, then the
-/// current directory) is used.
+/// run from another folder). Next to it, Flutter's `Flutter/Generated.xcconfig` names the app's folder, even when the
+/// ios folder is a symlink to somewhere else. An app without the file (an iOS-only app) doesn't take another
+/// project's from a folder above it. Outside that layout, the nearest file above the folder the build started in
+/// (PWD, then the current directory) is used.
 let gradleProperties: String? = {
     let packageDirectory = Context.packageDirectory
-    let flutterPackages = "/ios/Flutter/ephemeral/Packages/.packages/"
-    if let range = packageDirectory.range(of: flutterPackages, options: .backwards) {
-        let path = String(packageDirectory[..<range.lowerBound]) + "/android/gradle.properties"
+    if let range = packageDirectory.range(of: "/Flutter/ephemeral/Packages/.packages/", options: .backwards),
+       let app = readProperty("FLUTTER_APPLICATION_PATH",
+                              from: String(packageDirectory[..<range.lowerBound]) + "/Flutter/Generated.xcconfig") {
+        let path = (app as NSString).appendingPathComponent("android/gradle.properties")
         return FileManager.default.fileExists(atPath: path) ? path : nil
     }
     return [environment["PWD"], FileManager.default.currentDirectoryPath]

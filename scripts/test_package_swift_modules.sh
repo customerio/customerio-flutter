@@ -37,21 +37,31 @@ swift_package "$work/customerio-ios" customerio-ios DataPipelines MessagingInApp
   MessagingInbox "${optional[@]}" LiveActivities_Attributes LiveActivities_Templates
 git -C "$work/customerio-ios" init -q
 git -C "$work/customerio-ios" add -A
-git -C "$work/customerio-ios" -c user.name=test -c user.email=test@example.com commit -qm stand-in
-git -C "$work/customerio-ios" tag "$pin"
+git -C "$work/customerio-ios" -c user.name=test -c user.email=test@example.com -c commit.gpgSign=false \
+  commit -qm stand-in
+git -C "$work/customerio-ios" -c tag.gpgSign=false tag "$pin"
 
 failures=0
 
-# check <case> <expected modules> <app gradle.properties|-> [<gradle.properties two folders above the app>] [-- env...]
+# check <case> <expected modules> <app gradle.properties|-> <monorepo root gradle.properties|"">
+#   <ios folder: in-app|elsewhere> [-- env...]
+# The app is <case>/repo/apps/app. With "elsewhere", its ios folder is a symlink to <case>/repo/native-ios, and the
+# package outside the app reaches the plugin through that folder's real path, as Xcode does.
 check() {
-  local name=$1 expected=$2 app_properties=$3 parent_properties=${4:-}
-  shift $(($# < 4 ? $# : 4))
+  local name=$1 expected=$2 app_properties=$3 root_properties=$4 ios_folder=$5
+  shift 5
   [[ ${1:-} == -- ]] && shift
-  local root="$work/$name" app="$work/$name/repo/apps/app"
+  local root="$work/$name" app="$work/$name/repo/apps/app" ios="$work/$name/repo/apps/app/ios"
   local plugin="$root/pub-cache/customer_io/ios/customer_io"
-  local packages="$app/ios/Flutter/ephemeral/Packages/.packages"
 
+  if [[ $ios_folder == elsewhere ]]; then
+    ios="$root/repo/native-ios"
+    mkdir -p "$app" "$ios"
+    ln -s "$ios" "$app/ios"
+  fi
+  local packages="$ios/Flutter/ephemeral/Packages/.packages"
   mkdir -p "$plugin/Sources/customer_io" "$packages"
+  printf 'FLUTTER_APPLICATION_PATH=%s\n' "$app" > "$ios/Flutter/Generated.xcconfig"
   cp "$manifest" "$plugin/Package.swift"
   for module in "${optional[@]}"; do
     printf '#if canImport(%s)\n#warning("links %s")\n#endif\n' "$module" "$module"
@@ -62,9 +72,9 @@ check() {
     mkdir -p "$app/android"
     printf '%s\n' "$app_properties" > "$app/android/gradle.properties"
   fi
-  if [[ -n $parent_properties ]]; then
+  if [[ -n $root_properties ]]; then
     mkdir -p "$root/repo/android"
-    printf '%s\n' "$parent_properties" > "$root/repo/android/gradle.properties"
+    printf '%s\n' "$root_properties" > "$root/repo/android/gradle.properties"
   fi
 
   # Like Flutter's generated workspace package, but outside the app, so only the plugin's own path leads to it.
@@ -98,17 +108,19 @@ EOF
   fi
 }
 
-check app-switches 'LiveActivities Location' \
-  $'customerio_location_enabled=true\ncustomerio_live_activities_enabled=true'
-check geofence-implies-location 'Location LocationGeofence' 'customerio_geofence_enabled=true'
-# A monorepo whose root has an android/gradle.properties: the app's own file decides, even without the keys.
-check monorepo-root-is-ignored '' 'org.gradle.jvmargs=-Xmx4g' \
-  $'customerio_location_enabled=true\ncustomerio_live_activities_enabled=true'
-check environment-variable-without-the-key 'Location' 'org.gradle.jvmargs=-Xmx4g' '' -- CIO_LOCATION=true
+switches=$'customerio_location_enabled=true\ncustomerio_live_activities_enabled=true'
+# The monorepo root's file disagrees with what the app should get, and PWD points at it.
+root_switches=$'customerio_location_enabled=false\ncustomerio_live_activities_enabled=true'
+
+check app-switches 'LiveActivities Location' "$switches" '' in-app
+check geofence-implies-location 'Location LocationGeofence' 'customerio_geofence_enabled=true' '' in-app
+check ios-folder-elsewhere 'LiveActivities Location' "$switches" '' elsewhere
+# The app's own file decides, and the variable fills in the key it doesn't set.
+check app-file-in-a-monorepo 'Location' 'org.gradle.jvmargs=-Xmx4g' "$root_switches" in-app \
+  -- PWD="$work/app-file-in-a-monorepo/repo" CIO_LOCATION=true
 # An iOS-only app has no android/gradle.properties: a file above it isn't the app's, so only the variables count.
-check ios-only-app-ignores-a-file-above-it '' - 'customerio_location_enabled=true'
-check ios-only-app-uses-the-environment 'Location' - 'customerio_location_enabled=false' -- CIO_LOCATION=true
-check gradle-properties-over-environment '' 'customerio_location_enabled=false' '' -- CIO_LOCATION=true
+check ios-only-app 'Location' - "$root_switches" in-app -- PWD="$work/ios-only-app/repo" CIO_LOCATION=true
+check gradle-properties-over-environment '' 'customerio_location_enabled=false' '' in-app -- CIO_LOCATION=true
 
 if ((failures)); then
   echo "$failures case(s) failed"
