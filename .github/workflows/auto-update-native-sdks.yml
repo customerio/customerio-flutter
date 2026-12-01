@@ -166,28 +166,18 @@ jobs:
     needs: check-updates
     if: needs.check-updates.outputs.any_updates == 'true'
     runs-on: ubuntu-latest
-    # GITHUB_TOKEN only reads here. The branch push and the PR use the GitHub App token below: GitHub doesn't start
-    # workflows for events made with GITHUB_TOKEN, so a PR opened with it never gets its checks.
+    # GITHUB_TOKEN only reads here. The branch push and the PR use a GitHub App token: GitHub doesn't start workflows
+    # for events made with GITHUB_TOKEN, so a PR opened with it never gets its checks.
     permissions:
       contents: read
       pull-requests: read
 
     steps:
-      - name: Generate token
-        id: generate_token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
-        with:
-          client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CIO_APP_SECRET }}
-          permission-contents: write
-          permission-pull-requests: write
-
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          # `git push` below uses the credentials checkout saves.
-          token: ${{ steps.generate_token.outputs.token }}
+          persist-credentials: false
 
       - name: Create feature branch
         run: |
@@ -301,25 +291,6 @@ jobs:
               | head -5 || true
           }
 
-          # Function to generate PR title
-          generate_title() {
-            local type=$1
-            local ios_updated=$2
-            local android_updated=$3
-            local ios_version=$4
-            local android_version=$5
-
-            if [[ "$ios_updated" == "true" && "$android_updated" == "true" ]]; then
-              echo "$type: update Customer.io native SDKs (iOS $ios_version, Android $android_version)"
-            elif [[ "$ios_updated" == "true" ]]; then
-              echo "$type: update Customer.io iOS SDK to $ios_version"
-            elif [[ "$android_updated" == "true" ]]; then
-              echo "$type: update Customer.io Android SDK to $android_version"
-            else
-              echo "$type: update Customer.io native SDKs"
-            fi
-          }
-          
           # Main logic
           CURRENT_IOS="${{ needs.check-updates.outputs.current_ios }}"
           CURRENT_ANDROID="${{ needs.check-updates.outputs.current_android }}"
@@ -331,18 +302,20 @@ jobs:
           # semantic-release doesn't release a `chore:` merge, so a native patch or minor update is a `fix:` and merging
           # it publishes a plugin patch. A new native major needs a plugin major written by hand (only a manual run can
           # cross one), so it stays `chore:` until someone sets the release type.
-          NATIVE_MAJOR="false"
+          TYPE="fix"
           if [[ "$IOS_UPDATED" == "true" && "${NEW_IOS%%.*}" != "${CURRENT_IOS%%.*}" ]] ||
              [[ "$ANDROID_UPDATED" == "true" && "${NEW_ANDROID%%.*}" != "${CURRENT_ANDROID%%.*}" ]]; then
-            NATIVE_MAJOR="true"
-          fi
-          TYPE="fix"
-          if [[ "$NATIVE_MAJOR" == "true" ]]; then
             TYPE="chore"
           fi
 
-          # Generate title
-          TITLE=$(generate_title "$TYPE" "$IOS_UPDATED" "$ANDROID_UPDATED" "$NEW_IOS" "$NEW_ANDROID")
+          # The job only runs when at least one SDK changed.
+          if [[ "$IOS_UPDATED" == "true" && "$ANDROID_UPDATED" == "true" ]]; then
+            TITLE="$TYPE: update Customer.io native SDKs (iOS $NEW_IOS, Android $NEW_ANDROID)"
+          elif [[ "$IOS_UPDATED" == "true" ]]; then
+            TITLE="$TYPE: update Customer.io iOS SDK to $NEW_IOS"
+          else
+            TITLE="$TYPE: update Customer.io Android SDK to $NEW_ANDROID"
+          fi
 
           IOS_TAG=""
           ANDROID_TAG=""
@@ -406,8 +379,8 @@ jobs:
             echo ""
             echo "## Checks"
             echo ""
-            echo "The workflow that opened this PR ran \`flutter analyze --no-fatal-infos\` and \`flutter test\` with these versions, and both passed. It didn't build the sample apps; this PR's checks do."
-            if [[ "$NATIVE_MAJOR" == "true" ]]; then
+            echo "The workflow that opened this PR ran \`flutter analyze --no-fatal-infos\` and \`flutter test\` with these versions, and both passed. It didn't build the sample apps."
+            if [[ "$TYPE" == "chore" ]]; then
               echo ""
               echo "## Release type"
               echo ""
@@ -535,6 +508,17 @@ jobs:
             echo "existing_pr_found=false" >> $GITHUB_OUTPUT
           fi
 
+      # Minted here rather than at checkout, so dependency setup and tests run without a write token.
+      - name: Generate token
+        id: generate_token
+        if: steps.check_existing_pr.outputs.existing_pr_found != 'true'
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CIO_APP_SECRET }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Push branch and create PR
         if: steps.check_existing_pr.outputs.existing_pr_found != 'true'
         env:
@@ -542,6 +526,8 @@ jobs:
           PR_TITLE: ${{ steps.generate_pr_content.outputs.title }}
           PR_BODY_FILE: ${{ steps.generate_pr_content.outputs.body_file }}
         run: |
+          # Lets `git push` use GH_TOKEN.
+          gh auth setup-git
           git push origin "$branch_name"
 
           # Create PR
@@ -586,7 +572,6 @@ jobs:
           echo "### Verification:" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Flutter analysis passed" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Unit tests passed" >> $GITHUB_STEP_SUMMARY
-          echo "- Sample apps: not built by this workflow" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ steps.check_existing_pr.outputs.existing_pr_found }}" == "true" ]]; then
             echo "### ⚠️ PR Creation Skipped" >> $GITHUB_STEP_SUMMARY
@@ -597,6 +582,4 @@ jobs:
             echo "ℹ️ An open PR already carries this update. No duplicate PR was created." >> $GITHUB_STEP_SUMMARY
           else
             echo "**Branch created**: \`$branch_name\`" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "ℹ️ Sample app builds run as the created PR's checks" >> $GITHUB_STEP_SUMMARY
           fi

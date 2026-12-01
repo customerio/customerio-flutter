@@ -23,6 +23,8 @@ jobs:
         with:
           client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
           private-key: ${{ secrets.CIO_APP_SECRET }}
+          # Releasing needs only contents. Keeps permissions the App holds for other workflows out of this job.
+          permission-contents: write
 
       - uses: actions/checkout@v7
         with:
