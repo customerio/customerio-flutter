@@ -12,6 +12,9 @@ manifest="$repo/ios/customer_io/Package.swift"
 pin=$(sed -nE 's/.*customerio-ios\.git", exact: "([^"]+)".*/\1/p' "$manifest")
 work=$(mktemp -d "${TMPDIR:-/tmp}/package-swift-modules.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+# SwiftPM leaves lock files in TMPDIR; keep them in the folder the trap removes.
+export TMPDIR="$work/tmp"
+mkdir -p "$TMPDIR"
 
 swift_package() { # <dir> <name> <product>... : a package with one empty library target per product
   local dir=$1 name=$2
