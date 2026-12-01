@@ -23,8 +23,26 @@ The plugin gets the Customer.io iOS SDK from its Swift package on GitHub
 (https://github.com/customerio/customerio-ios), pinned to `native_sdk_version` in this plugin's `pubspec.yaml`. With
 Swift Package Manager on, Flutter builds the plugin from `ios/customer_io/Package.swift`. With CocoaPods (Swift Package
 Manager off, or an add-to-app host app), the `customer_io` and `customer_io_richpush` pods add that Swift package to
-their own targets during `pod install`. No Customer.io CocoaPods pod is installed, so builds need access to github.com.
-Upgrading from 5.x? See the [6.0.0 migration guide](doc/migrate-5-to-6.md).
+their own targets during `pod install`. No Customer.io CocoaPods pod is installed, so builds need access to github.com
+and Xcode 16 or newer. Upgrading from 5.x? See the [6.0.0 migration guide](doc/migrate-5-to-6.md).
+
+Add-to-app modules can't be built with `flutter build ios-framework` or `flutter build swift-package` from 6.0.0: Xcode
+rejects Swift packages in the legacy build locations those commands use. Embed the module in the host app with CocoaPods
+instead, as the [migration guide](doc/migrate-5-to-6.md#add-to-app-with-flutter-build-ios-framework-or-flutter-build-swift-package)
+describes.
+
+With Swift Package Manager on, the plugin's `Package.swift` reads the location, geofence and Live Activities switches
+from `android/gradle.properties`. Clear Swift Package Manager's manifest cache after changing a switch, and before 6.0.2,
+build and archive with the Flutter CLI from your app's root folder (see
+[Optional modules with Swift Package Manager](doc/migrate-5-to-6.md#optional-modules-with-swift-package-manager)).
+
+# Rich push
+
+A Notification Service Extension links the push module from the customerio-ios Swift package. With Swift Package
+Manager on, add `https://github.com/customerio/customerio-ios.git` in Xcode with "Up to Next Major Version" from
+`5.0.0` and add its `MessagingPushFCM` product to the extension target. With CocoaPods, use
+`pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios'` in the extension's target. The
+[migration guide](doc/migrate-5-to-6.md#notification-service-extension) has the steps.
 
 # Silent push
 
@@ -40,6 +58,10 @@ The widget gets the templates from the customerio-ios Swift package in either mo
 `https://github.com/customerio/customerio-ios.git` as a package dependency with "Up to Next Major Version" from
 `5.0.0`, and add its `LiveActivities_Attributes` and `LiveActivities_Templates` products to the widget target. Don't add
 `CustomerIOLiveActivities*` pods: they stop at native 5.3.2, and `pod install` refuses them next to the plugin's pods.
+If your widget already has `CustomerIOLiveActivitiesTemplates` and `CustomerIOLiveActivitiesAttributes` pods, replace
+both with those Swift package products (see the [migration guide](doc/migrate-5-to-6.md#live-activity-widget)). In a
+Swift Package Manager app whose only Customer.io pods are those two, `pod install` doesn't warn, and the widget stays on
+the old pods.
 
 iOS also requires `NSSupportsLiveActivities` in `ios/Runner/Info.plist`. Without it the system refuses to start any activity, so nothing appears even when everything else is configured:
 

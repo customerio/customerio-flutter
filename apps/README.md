@@ -9,7 +9,7 @@ Two sample apps for testing the Flutter SDK, differentiated by iOS dependency ma
 
 ## iOS Dependency Management
 
-SPM vs CocoaPods is controlled per-project via `enable-swift-package-manager` in each app's `pubspec.yaml`. The NSE (NotificationServiceExtension) links `FlutterGeneratedPluginSwiftPackage` in the SPM app, and `customer_io_richpush/fcm` pod in the CocoaPods app. Both apps' Live Activity widgets link the customerio-ios Swift package's `LiveActivities_Attributes` and `LiveActivities_Templates` products (Up to Next Major Version). Neither app installs a Customer.io CocoaPods pod: the plugin's pods add the customerio-ios Swift package during `pod install`.
+SPM vs CocoaPods is controlled per-project via `enable-swift-package-manager` in each app's `pubspec.yaml`. The NSE (NotificationServiceExtension) links the customerio-ios Swift package's `MessagingPushFCM` product (Up to Next Major Version) in the SPM app, and the `customer_io_richpush/fcm` pod in the CocoaPods app. Both apps' Live Activity widgets link the customerio-ios Swift package's `LiveActivities_Attributes` and `LiveActivities_Templates` products (Up to Next Major Version). Neither app installs a Customer.io CocoaPods pod: the plugin's pods add the customerio-ios Swift package during `pod install`.
 
 ## Shared Code
 

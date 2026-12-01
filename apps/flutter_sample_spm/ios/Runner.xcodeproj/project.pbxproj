@@ -23,7 +23,7 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A6B668154ECC2EF165DCC2E3 /* RideshareLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91C513D11E43CFE11285240E /* RideshareLiveActivity.swift */; };
-		A7F5CCB32F85A5EE00654DD4 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = A7F5CCB22F85A5EE00654DD4 /* FlutterGeneratedPluginSwiftPackage */; };
+		A7F5CCB32F85A5EE00654DD4 /* MessagingPushFCM in Frameworks */ = {isa = PBXBuildFile; productRef = A7F5CCB22F85A5EE00654DD4 /* MessagingPushFCM */; };
 		A7F5CCB42F87000000000001 /* PermissionChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5CCB52F87000000000001 /* PermissionChannelHandler.swift */; };
 		DAAC844099026EF69C0A2F66 /* LiveActivityWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D135D93A5C195F10CDB42963 /* LiveActivityWidget.appex */; };
 		F4B0C28DAFBE7E24C89AE3B0 /* LiveActivityWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C1798AA60F5079C5C86451C /* LiveActivityWidgetBundle.swift */; };
@@ -116,7 +116,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A7F5CCB32F85A5EE00654DD4 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+				A7F5CCB32F85A5EE00654DD4 /* MessagingPushFCM in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -262,7 +262,7 @@
 			);
 			name = NotificationServiceExtension;
 			packageProductDependencies = (
-				A7F5CCB22F85A5EE00654DD4 /* FlutterGeneratedPluginSwiftPackage */,
+				A7F5CCB22F85A5EE00654DD4 /* MessagingPushFCM */,
 			);
 			productName = NotificationServiceExtension;
 			productReference = 302D7E31295BEE78005CBB29 /* NotificationServiceExtension.appex */;
@@ -983,9 +983,10 @@
 			package = 1BE99B10B93B3864502FF8B1 /* XCRemoteSwiftPackageReference "customerio-ios" */;
 			productName = LiveActivities_Templates;
 		};
-		A7F5CCB22F85A5EE00654DD4 /* FlutterGeneratedPluginSwiftPackage */ = {
+		A7F5CCB22F85A5EE00654DD4 /* MessagingPushFCM */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = FlutterGeneratedPluginSwiftPackage;
+			package = 1BE99B10B93B3864502FF8B1 /* XCRemoteSwiftPackageReference "customerio-ios" */;
+			productName = MessagingPushFCM;
 		};
 		A9A0791B2FB8CCF3498BCB38 /* LiveActivities_Attributes */ = {
 			isa = XCSwiftPackageProductDependency;
