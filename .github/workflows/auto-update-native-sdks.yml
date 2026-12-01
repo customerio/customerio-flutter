@@ -63,13 +63,6 @@ jobs:
             echo "⚠️  Cannot access customerio-android releases - will use fallback"
           }
           
-          # Test PR creation permissions (dry run)
-          echo "Testing PR creation permissions..."
-          gh api repos/${{ github.repository }}/pulls --method GET --jq 'length' || {
-            echo "❌ Cannot access PR endpoint"
-            exit 1
-          }
-          
           echo "✅ GitHub permissions verified successfully"
 
       - name: Get current SDK versions
@@ -166,8 +159,8 @@ jobs:
     needs: check-updates
     if: needs.check-updates.outputs.any_updates == 'true'
     runs-on: ubuntu-latest
-    # GITHUB_TOKEN only reads here. The branch push and the PR use a GitHub App token: GitHub doesn't start workflows
-    # for events made with GITHUB_TOKEN, so a PR opened with it never gets its checks.
+    # GITHUB_TOKEN only reads here. The branch push and the PR use a GitHub App token: a PR opened with GITHUB_TOKEN
+    # gets its checks only after someone approves the runs.
     permissions:
       contents: read
       pull-requests: read
@@ -227,13 +220,8 @@ jobs:
             # moves their minimum. Only the customerio-ios package reference changes.
             export IOS_MAJOR="${IOS_VERSION%%.*}"
             if [[ "$IOS_MAJOR" != "${CURRENT_IOS%%.*}" ]]; then
-              export CIO_IOS_REQUIREMENT='(repositoryURL = "https://github\.com/customerio/customerio-ios\.git";\s*requirement = \{\s*kind = upToNextMajorVersion;\s*minimumVersion = )'
               for project in apps/flutter_sample_cocoapods/ios/Runner.xcodeproj/project.pbxproj apps/flutter_sample_spm/ios/Runner.xcodeproj/project.pbxproj; do
-                perl -0pi -e 's/(?:$ENV{CIO_IOS_REQUIREMENT})[^;]+;/${1}$ENV{IOS_MAJOR}.0.0;/' "$project"
-                if ! perl -0ne 'exit(/(?:$ENV{CIO_IOS_REQUIREMENT})\Q$ENV{IOS_MAJOR}\E\.0\.0;/ ? 0 : 1)' "$project"; then
-                  echo "❌ $project has no customerio-ios Up to Next Major Version requirement from $IOS_MAJOR.0.0" >&2
-                  exit 1
-                fi
+                perl -0pi -e 's#(repositoryURL = "https://github\.com/customerio/customerio-ios\.git";\s*requirement = \{\s*kind = upToNextMajorVersion;\s*minimumVersion = )[^;]+;#${1}$ENV{IOS_MAJOR}.0.0;# or die "❌ $ARGV has no customerio-ios Up to Next Major Version requirement\n"' "$project"
               done
             fi
             verify_updated pubspec.yaml "native_sdk_version: $IOS_VERSION_RE\$"
@@ -470,7 +458,7 @@ jobs:
           }
 
           echo "🔍 Checking open PRs for this update (title: $EXPECTED_TITLE)"
-          OPEN_PRS=$(gh pr list --state=open --limit 100 --json number,title,author)
+          OPEN_PRS=$(gh pr list --base main --state=open --limit 100 --json number,title,author)
 
           EXISTING_PR=""
           EXISTING_REASON=""
