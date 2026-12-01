@@ -751,15 +751,20 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     react_native.registrations.clear
   end
 
-  def test_cocoapods_without_the_hook_steps_stops_the_install_with_the_reason
+  def test_cocoapods_without_the_hook_steps_stops_the_install_that_loads_the_podspec
     with_pod_installer(hook_steps: false) do |installer_class|
-      # The podspec still evaluates; only the install stops.
-      CustomerIOFlutter::SwiftPackages.register(Spec.new('customer_io'), **PLUGIN)
+      # CocoaPods evaluates the plugin's podspecs from inside Installer#install!, while it resolves dependencies.
+      spec = Spec.new('customer_io')
+      plugin = PLUGIN
+      installer_class.define_method(:install!) do
+        CustomerIOFlutter::SwiftPackages.register(spec, **plugin)
+        @calls << :cocoapods_install
+      end
 
-      refute_includes installer_class.ancestors, CustomerIOFlutter::SwiftPackages::InstallerHook
       install = installer_class.new
       error = assert_raises(Pod::Informative) { install.install! }
       assert_empty install.calls
+      refute_includes installer_class.ancestors, CustomerIOFlutter::SwiftPackages::InstallerHook
       version = defined?(Pod::VERSION) ? Pod::VERSION : 'unknown'
       assert_includes error.message, "customer_io couldn't hook into CocoaPods #{version}"
       assert_includes error.message, '`validate_targets` or `run_podfile_post_install_hooks`'
