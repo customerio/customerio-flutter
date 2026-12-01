@@ -166,18 +166,28 @@ jobs:
     needs: check-updates
     if: needs.check-updates.outputs.any_updates == 'true'
     runs-on: ubuntu-latest
+    # GITHUB_TOKEN only reads here. The branch push and the PR use the GitHub App token below: GitHub doesn't start
+    # workflows for events made with GITHUB_TOKEN, so a PR opened with it never gets its checks.
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
-      actions: read
+      contents: read
+      pull-requests: read
 
     steps:
+      - name: Generate token
+        id: generate_token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CIO_APP_SECRET }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          # `git push` below uses the credentials checkout saves.
+          token: ${{ steps.generate_token.outputs.token }}
 
       - name: Create feature branch
         run: |
@@ -188,6 +198,7 @@ jobs:
       - name: Update SDK versions
         run: |
           # Build arguments for version updates
+          CURRENT_IOS="${{ needs.check-updates.outputs.current_ios }}"
           IOS_VERSION=""
           ANDROID_VERSION=""
           
@@ -222,13 +233,19 @@ jobs:
             sed -i "s/native_sdk_version: .*/native_sdk_version: $IOS_VERSION/" pubspec.yaml
             # Keep Package.swift in sync with pubspec.yaml native_sdk_version
             sed -i "s/\.package(url: \"https:\/\/github.com\/customerio\/customerio-ios.git\", exact: \".*\"/.package(url: \"https:\/\/github.com\/customerio\/customerio-ios.git\", exact: \"$IOS_VERSION\"/" ios/customer_io/Package.swift
-            # The sample apps' widgets add customerio-ios as "Up to Next Major Version", so only a new
-            # major version moves their minimum (each project's only `minimumVersion =` key).
-            IOS_MAJOR="${IOS_VERSION%%.*}"
-            for project in apps/flutter_sample_cocoapods/ios/Runner.xcodeproj/project.pbxproj apps/flutter_sample_spm/ios/Runner.xcodeproj/project.pbxproj; do
-              sed -i -E "s/^([[:space:]]*)minimumVersion = [^;]+;/\1minimumVersion = $IOS_MAJOR.0.0;/" "$project"
-              verify_updated "$project" "minimumVersion = $IOS_MAJOR\.0\.0;"
-            done
+            # The sample apps add customerio-ios as "Up to Next Major Version", so only a new major version
+            # moves their minimum. Only the customerio-ios package reference changes.
+            export IOS_MAJOR="${IOS_VERSION%%.*}"
+            if [[ "$IOS_MAJOR" != "${CURRENT_IOS%%.*}" ]]; then
+              export CIO_IOS_REQUIREMENT='(repositoryURL = "https://github\.com/customerio/customerio-ios\.git";\s*requirement = \{\s*kind = upToNextMajorVersion;\s*minimumVersion = )'
+              for project in apps/flutter_sample_cocoapods/ios/Runner.xcodeproj/project.pbxproj apps/flutter_sample_spm/ios/Runner.xcodeproj/project.pbxproj; do
+                perl -0pi -e 's/(?:$ENV{CIO_IOS_REQUIREMENT})[^;]+;/${1}$ENV{IOS_MAJOR}.0.0;/' "$project"
+                if ! perl -0ne 'exit(/(?:$ENV{CIO_IOS_REQUIREMENT})\Q$ENV{IOS_MAJOR}\E\.0\.0;/ ? 0 : 1)' "$project"; then
+                  echo "❌ $project has no customerio-ios Up to Next Major Version requirement from $IOS_MAJOR.0.0" >&2
+                  exit 1
+                fi
+              done
+            fi
             verify_updated pubspec.yaml "native_sdk_version: $IOS_VERSION_RE\$"
             verify_updated ios/customer_io/Package.swift "customerio-ios\.git\", exact: \"$IOS_VERSION_RE\""
             echo "✅ iOS version updated in pubspec.yaml and Package.swift"
@@ -261,6 +278,7 @@ jobs:
         id: generate_pr_content
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # Both repos tag without a 'v' prefix today; older tags used one.
           resolve_release_tag() {
@@ -285,19 +303,20 @@ jobs:
 
           # Function to generate PR title
           generate_title() {
-            local ios_updated=$1
-            local android_updated=$2
-            local ios_version=$3
-            local android_version=$4
-            
+            local type=$1
+            local ios_updated=$2
+            local android_updated=$3
+            local ios_version=$4
+            local android_version=$5
+
             if [[ "$ios_updated" == "true" && "$android_updated" == "true" ]]; then
-              echo "chore: update Customer.io native SDKs (iOS $ios_version, Android $android_version)"
+              echo "$type: update Customer.io native SDKs (iOS $ios_version, Android $android_version)"
             elif [[ "$ios_updated" == "true" ]]; then
-              echo "chore: update Customer.io iOS SDK to $ios_version"
+              echo "$type: update Customer.io iOS SDK to $ios_version"
             elif [[ "$android_updated" == "true" ]]; then
-              echo "chore: update Customer.io Android SDK to $android_version"
+              echo "$type: update Customer.io Android SDK to $android_version"
             else
-              echo "chore: update Customer.io native SDKs"
+              echo "$type: update Customer.io native SDKs"
             fi
           }
           
@@ -309,8 +328,21 @@ jobs:
           IOS_UPDATED="${{ needs.check-updates.outputs.ios_needs_update }}"
           ANDROID_UPDATED="${{ needs.check-updates.outputs.android_needs_update }}"
           
+          # semantic-release doesn't release a `chore:` merge, so a native patch or minor update is a `fix:` and merging
+          # it publishes a plugin patch. A new native major needs a plugin major written by hand (only a manual run can
+          # cross one), so it stays `chore:` until someone sets the release type.
+          NATIVE_MAJOR="false"
+          if [[ "$IOS_UPDATED" == "true" && "${NEW_IOS%%.*}" != "${CURRENT_IOS%%.*}" ]] ||
+             [[ "$ANDROID_UPDATED" == "true" && "${NEW_ANDROID%%.*}" != "${CURRENT_ANDROID%%.*}" ]]; then
+            NATIVE_MAJOR="true"
+          fi
+          TYPE="fix"
+          if [[ "$NATIVE_MAJOR" == "true" ]]; then
+            TYPE="chore"
+          fi
+
           # Generate title
-          TITLE=$(generate_title "$IOS_UPDATED" "$ANDROID_UPDATED" "$NEW_IOS" "$NEW_ANDROID")
+          TITLE=$(generate_title "$TYPE" "$IOS_UPDATED" "$ANDROID_UPDATED" "$NEW_IOS" "$NEW_ANDROID")
 
           IOS_TAG=""
           ANDROID_TAG=""
@@ -372,18 +404,18 @@ jobs:
             fi
 
             echo ""
-            echo "## Testing"
+            echo "## Checks"
             echo ""
-            echo "- ✅ Flutter analysis passed"
-            echo "- ✅ Unit tests passed"
-            echo "- ✅ Sample app builds run on this PR"
-            echo ""
-            echo "## Migration Notes"
-            echo ""
-            echo "This update maintains API compatibility. Please test your integration thoroughly and review the release notes linked above for any specific changes that might affect your implementation."
+            echo "The workflow that opened this PR ran \`flutter analyze --no-fatal-infos\` and \`flutter test\` with these versions, and both passed. It didn't build the sample apps; this PR's checks do."
+            if [[ "$NATIVE_MAJOR" == "true" ]]; then
+              echo ""
+              echo "## Release type"
+              echo ""
+              echo "This moves a native SDK to a new major version, which needs a plugin major release and changes this PR doesn't make. The title stays \`chore:\` so merging it doesn't release anything: set the release type once the plugin changes are in."
+            fi
             echo ""
             echo "---"
-            echo "*🤖 This PR was automatically generated and tested*"
+            echo "Opened by the [Auto-update Native SDKs workflow]($RUN_URL)."
           } > "$BODY_FILE"
 
           # Set outputs
@@ -396,6 +428,7 @@ jobs:
 
       - name: Commit changes
         env:
+          PR_TITLE: ${{ steps.generate_pr_content.outputs.title }}
           CURRENT_IOS: ${{ needs.check-updates.outputs.current_ios }}
           CURRENT_ANDROID: ${{ needs.check-updates.outputs.current_android }}
           NEW_IOS: ${{ needs.check-updates.outputs.latest_ios }}
@@ -422,7 +455,7 @@ jobs:
 
           MSG_FILE="$RUNNER_TEMP/commit_msg.txt"
           {
-            echo "chore: update Customer.io native SDK versions"
+            echo "$PR_TITLE"
             echo ""
             if [[ "$IOS_UPDATED" == "true" ]]; then
               echo "- iOS: $CURRENT_IOS → $NEW_IOS"
@@ -430,8 +463,6 @@ jobs:
             if [[ "$ANDROID_UPDATED" == "true" ]]; then
               echo "- Android: $CURRENT_ANDROID → $NEW_ANDROID"
             fi
-            echo ""
-            echo "🤖 Automated update"
           } > "$MSG_FILE"
 
           git commit -F "$MSG_FILE"
@@ -471,7 +502,11 @@ jobs:
           EXISTING_PR=""
           EXISTING_REASON=""
 
-          MATCHING_PRS=$(jq -r --arg title "$EXPECTED_TITLE" '.[] | select(.title == $title) | .number' <<< "$OPEN_PRS")
+          # Compared without the `type:` prefix, so an update PR whose release type changed (by hand, or from before
+          # this workflow used `fix:`) still counts.
+          MATCHING_PRS=$(jq -r --arg title "$EXPECTED_TITLE" '
+            def subject: sub("^[a-z]+(\\([^)]*\\))?!?: *"; "");
+            .[] | select((.title | subject) == ($title | subject)) | .number' <<< "$OPEN_PRS")
           if [[ -n "$MATCHING_PRS" ]]; then
             EXISTING_PR=$(head -n 1 <<< "$MATCHING_PRS")
             EXISTING_REASON="identical title"
@@ -503,7 +538,7 @@ jobs:
       - name: Push branch and create PR
         if: steps.check_existing_pr.outputs.existing_pr_found != 'true'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
           PR_TITLE: ${{ steps.generate_pr_content.outputs.title }}
           PR_BODY_FILE: ${{ steps.generate_pr_content.outputs.body_file }}
         run: |
@@ -551,11 +586,7 @@ jobs:
           echo "### Verification:" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Flutter analysis passed" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Unit tests passed" >> $GITHUB_STEP_SUMMARY
-          if [[ "${{ steps.check_existing_pr.outputs.existing_pr_found }}" != "true" ]]; then
-            echo "- ✅ Sample app compilation will be tested after PR creation" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "- ✅ Sample app compilation will be tested on existing PR #$EXISTING_PR" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "- Sample apps: not built by this workflow" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ steps.check_existing_pr.outputs.existing_pr_found }}" == "true" ]]; then
             echo "### ⚠️ PR Creation Skipped" >> $GITHUB_STEP_SUMMARY
@@ -567,5 +598,5 @@ jobs:
           else
             echo "**Branch created**: \`$branch_name\`" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "ℹ️ Sample app builds will automatically run on the created PR" >> $GITHUB_STEP_SUMMARY
+            echo "ℹ️ Sample app builds run as the created PR's checks" >> $GITHUB_STEP_SUMMARY
           fi
