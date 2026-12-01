@@ -13,6 +13,11 @@ on:
         description: 'Specific Android SDK version to update to (optional)'  
         required: false
 
+# A scheduled and a manual run at once would both pass the duplicate-PR check and open the same update.
+concurrency:
+  group: auto-update-native-sdks
+  cancel-in-progress: false
+
 jobs:
   check-updates:
     runs-on: ubuntu-latest
@@ -95,6 +100,8 @@ jobs:
         id: check_releases
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_IOS: ${{ github.event.inputs.ios_version }}
+          INPUT_ANDROID: ${{ github.event.inputs.android_version }}
         run: |
           echo "🔍 Checking for latest SDK releases..."
           
@@ -106,12 +113,18 @@ jobs:
 
           CURRENT_IOS="${{ steps.current_versions.outputs.current_ios }}"
           CURRENT_ANDROID="${{ steps.current_versions.outputs.current_android }}"
-          INPUT_IOS="${{ github.event.inputs.ios_version }}"
-          INPUT_ANDROID="${{ github.event.inputs.android_version }}"
           
           # Get latest versions
           LATEST_IOS="${INPUT_IOS:-$(get_latest_release 'customerio/customerio-ios')}"
           LATEST_ANDROID="${INPUT_ANDROID:-$(get_latest_release 'customerio/customerio-android')}"
+
+          # These versions end up in the update job's scripts, which later hold a token that can write to main.
+          for version in "$LATEST_IOS" "$LATEST_ANDROID"; do
+            if [[ -n "$version" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(\+[0-9A-Za-z.]+)?$ ]]; then
+              echo "::error::'$version' isn't a version such as 5.4.1."
+              exit 1
+            fi
+          done
 
           # A native major needs a hand-written plugin major (API changes, platform minimums), so
           # only a manual run that names the version can cross one.
@@ -159,11 +172,11 @@ jobs:
     needs: check-updates
     if: needs.check-updates.outputs.any_updates == 'true'
     runs-on: ubuntu-latest
-    # GITHUB_TOKEN only reads here. The branch push and the PR use a GitHub App token: a PR opened with GITHUB_TOKEN
-    # gets its checks only after someone approves the runs.
+    # GITHUB_TOKEN reads and opens the PR. The pushes use a GitHub App token, which can also write to main, so this
+    # job runs no dependency code (no flutter pub get or tests): the PR's own CI runs the checks.
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
 
     steps:
       - name: Checkout code
@@ -238,19 +251,6 @@ jobs:
             verify_updated android/build.gradle "def cioVersion = .*\"$ANDROID_VERSION_RE\""
             echo "✅ Android version updated"
           fi
-
-      - name: Setup Flutter and test
-        uses: ./.github/actions/setup-flutter
-
-      - name: Run analysis and tests
-        run: |
-          echo "🔍 Running Flutter analysis..."
-          flutter analyze --no-fatal-infos
-          
-          echo "🧪 Running Flutter tests..."
-          flutter test
-          
-          echo "✅ Analysis and tests completed"
 
       - name: Generate PR content from release notes
         id: generate_pr_content
@@ -367,7 +367,7 @@ jobs:
             echo ""
             echo "## Checks"
             echo ""
-            echo "The workflow that opened this PR ran \`flutter analyze --no-fatal-infos\` and \`flutter test\` with these versions, and both passed. It didn't build the sample apps."
+            echo "The workflow only changed the version pins. This PR's CI runs the checks and builds the sample apps."
             if [[ "$TYPE" == "chore" ]]; then
               echo ""
               echo "## Release type"
@@ -496,7 +496,7 @@ jobs:
             echo "existing_pr_found=false" >> $GITHUB_OUTPUT
           fi
 
-      # Minted here rather than at checkout, so dependency setup and tests run without a write token.
+      # The App can push but can't open PRs, so its token only pushes.
       - name: Generate token
         id: generate_token
         if: steps.check_existing_pr.outputs.existing_pr_found != 'true'
@@ -505,25 +505,30 @@ jobs:
           client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
           private-key: ${{ secrets.CIO_APP_SECRET }}
           permission-contents: write
-          permission-pull-requests: write
 
       - name: Push branch and create PR
         if: steps.check_existing_pr.outputs.existing_pr_found != 'true'
         env:
-          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+          APP_TOKEN: ${{ steps.generate_token.outputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_TITLE: ${{ steps.generate_pr_content.outputs.title }}
           PR_BODY_FILE: ${{ steps.generate_pr_content.outputs.body_file }}
         run: |
-          # Lets `git push` use GH_TOKEN.
+          # After setup-git, git pushes with whatever GH_TOKEN holds, so each push sets it to the App token.
+          # gh pr create uses the step's GITHUB_TOKEN.
           gh auth setup-git
-          git push origin "$branch_name"
+          GH_TOKEN="$APP_TOKEN" git push origin "$branch_name"
 
-          # Create PR
           gh pr create \
             --title "$PR_TITLE" \
             --body-file "$PR_BODY_FILE" \
             --base main \
             --head "$branch_name"
+
+          # The runs for a PR opened with GITHUB_TOKEN wait for someone to approve them. A push from the App
+          # is a `synchronize` event that runs the PR's checks without approval.
+          git commit --allow-empty -m "ci: run checks"
+          GH_TOKEN="$APP_TOKEN" git push origin "$branch_name"
 
           echo "✅ Pull request created successfully!"
 
@@ -556,10 +561,6 @@ jobs:
           if [[ "${{ needs.check-updates.outputs.android_needs_update }}" == "true" ]]; then
             echo "- 🤖 **Android SDK**: ${{ needs.check-updates.outputs.current_android }} → ${{ needs.check-updates.outputs.latest_android }}" >> $GITHUB_STEP_SUMMARY
           fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Verification:" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Flutter analysis passed" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Unit tests passed" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ steps.check_existing_pr.outputs.existing_pr_found }}" == "true" ]]; then
             echo "### ⚠️ PR Creation Skipped" >> $GITHUB_STEP_SUMMARY
