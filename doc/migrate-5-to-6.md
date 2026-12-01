@@ -167,3 +167,29 @@ Dependencies could not be resolved because root depends on 'customerio-ios' <ver
 
 Change the requirement to **Up to Next Major Version** from `5.0.0` in **Package Dependencies**. Xcode then resolves the
 version the plugin pins.
+
+## Troubleshooting
+
+### `Signing for "Customer.io_CioDataPipelines" requires a development team`
+
+A release build or archive fails with this error for one or more `Customer.io_<module>` targets, such as
+`Customer.io_CioDataPipelines` or `Customer.io_CioMessagingPushFCM`. These are the resource bundles of customerio-ios's
+Swift package, which carry each module's privacy manifest. Xcode signs Swift package targets automatically, so they fail
+only when the build command passes one signing identity to every target, for example:
+
+- `FLUTTER_XCODE_CODE_SIGN_IDENTITY` set for `flutter build ipa` or `flutter build ios` (Flutter passes
+  `FLUTTER_XCODE_*` variables to `xcodebuild` as build settings);
+- fastlane `gym` or `build_app` with `codesigning_identity`;
+- `xcodebuild ... CODE_SIGN_IDENTITY=...`.
+
+Pass `CODE_SIGN_STYLE=Manual` with the identity: `FLUTTER_XCODE_CODE_SIGN_STYLE=Manual`,
+`xcargs: "CODE_SIGN_STYLE=Manual"` in `gym`, or `CODE_SIGN_STYLE=Manual` on the `xcodebuild` command line. Xcode then
+signs the bundles with that identity, and your app's provisioning profile stays the same. You can also set the identity
+on your app's targets in the Xcode project instead of on the command line. Settings in `ios/Podfile` or your Xcode
+project don't reach Swift package targets, so a build-wide identity needs the command-line fix.
+
+`flutter build ipa` passes no signing identity of its own, with or without `--export-options-plist`, and Xcode's
+automatic signing isn't affected.
+
+With Swift Package Manager on, these bundles came from customerio-ios's Swift package before 6.0.0 too. With CocoaPods
+the error is new in 6.0.0: the old pods' resource bundles didn't need signing.

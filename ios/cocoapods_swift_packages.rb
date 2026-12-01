@@ -424,7 +424,10 @@ module CustomerIOFlutter
       # and those of pods that depend on this one (FlutterPluginRegistrant in an add-to-app host). CocoaPods wrote them
       # before post_install and doesn't write them again, and this runs after the Podfile's own post_install.
       def rewrite_module_map_paths(installer, pod_targets)
-        Dir.glob(File.join(installer.sandbox.target_support_files_root.to_s, '*', '*.xcconfig')).each do |path|
+        root = installer.sandbox.target_support_files_root.to_s
+        # Relative to root: a project path with [ or ] would otherwise read as a glob pattern and match nothing.
+        Dir.glob('*/*.xcconfig', base: root).each do |relative|
+          path = File.join(root, relative)
           text = File.read(path)
           updated = pod_targets.reduce(text) do |acc, t|
             acc.gsub("${PODS_CONFIGURATION_BUILD_DIR}/#{t.label}/#{t.product_module_name}.modulemap",
