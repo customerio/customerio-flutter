@@ -1,3 +1,9 @@
+## [6.0.2](https://github.com/customerio/customerio-flutter/compare/6.0.1...6.0.2) (2026-12-01)
+
+### Bug Fixes
+
+* keep iOS optional modules wherever the build starts, and stop pod install on unsupported CocoaPods ([#457](https://github.com/customerio/customerio-flutter/issues/457)) ([5fbb68b](https://github.com/customerio/customerio-flutter/commit/5fbb68b9699b62f6bdfb42b88444efaebea7fb0c))
+
 ## [6.0.1](https://github.com/customerio/customerio-flutter/compare/6.0.0...6.0.1) (2026-12-01)
 
 ### Bug Fixes
