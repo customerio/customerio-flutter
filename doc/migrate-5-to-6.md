@@ -113,7 +113,8 @@ key to `android/gradle.properties`, which controls the iOS modules in Swift Pack
 | `geofence` | `customerio_geofence_enabled=true` |
 | `liveactivities` | `customerio_live_activities_enabled=true` |
 
-Build with the Flutter CLI from the app's root folder so these keys apply (see
+Clear Swift Package Manager's manifest cache after changing one of these keys, and before 6.0.2, build with the Flutter
+CLI from the app's root folder so they apply (see
 [Optional modules with Swift Package Manager](#optional-modules-with-swift-package-manager)).
 
 If you used `customer_io/fcm`, it may have been where your app got `FirebaseMessaging`. In Swift Package Manager mode the
@@ -135,13 +136,15 @@ only the machine you run it on.
 ### Optional modules with Swift Package Manager
 
 With Swift Package Manager on, the plugin's `Package.swift` turns the location, geofence and Live Activities modules on
-from `android/gradle.properties`, which it finds by looking up from the folder the build started in (or from the
-`CIO_LOCATION`, `CIO_GEOFENCE` and `CIO_LIVE_ACTIVITIES` environment variables). 5.x worked the same way. In two cases
-the build gets a different set of modules than the file says, and nothing reports an error:
+from your app's `android/gradle.properties` (or from the `CIO_LOCATION`, `CIO_GEOFENCE` and `CIO_LIVE_ACTIVITIES`
+environment variables when the file doesn't set a key). In two cases the build can get a different set of modules than
+the file says, and nothing reports an error:
 
-- **A build started outside your app's folder.** `flutter build ios`, `flutter build ipa` and `flutter run` from the
-  app's root folder find the file. Xcode opened from the Dock or Finder, or `xcodebuild` run from another folder, doesn't,
-  and builds without the modules. Build and archive with the Flutter CLI from the app's root folder.
+- **A build started outside your app's folder, before 6.0.2.** Up to 6.0.1 (and in 5.x), `Package.swift` looks for the
+  file from the folder the build started in. `flutter build ios`, `flutter build ipa` and `flutter run` from the app's
+  root folder find it. Xcode opened from the Dock or Finder, or `xcodebuild` run from another folder, doesn't, and
+  builds without the modules, so build and archive with the Flutter CLI from the app's root folder. From 6.0.2 it finds
+  the file from the plugin's own folder inside your app, however the build starts.
 - **A changed key.** Swift Package Manager caches what `Package.swift` evaluated to. The cache doesn't track
   `android/gradle.properties`, so after you change one of these keys, the next build can keep the old set of modules.
   `flutter clean` doesn't clear that cache. Delete it, then build again:

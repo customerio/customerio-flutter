@@ -32,8 +32,8 @@ instead, as the [migration guide](doc/migrate-5-to-6.md#add-to-app-with-flutter-
 describes.
 
 With Swift Package Manager on, the plugin's `Package.swift` reads the location, geofence and Live Activities switches
-from `android/gradle.properties`. Build and archive with the Flutter CLI from your app's root folder, and clear Swift
-Package Manager's manifest cache after changing a switch (see
+from `android/gradle.properties`. Clear Swift Package Manager's manifest cache after changing a switch, and before 6.0.2,
+build and archive with the Flutter CLI from your app's root folder (see
 [Optional modules with Swift Package Manager](doc/migrate-5-to-6.md#optional-modules-with-swift-package-manager)).
 
 # Rich push
