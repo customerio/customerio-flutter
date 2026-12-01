@@ -81,8 +81,8 @@ module CustomerIOFlutter
         version = defined?(::Pod::VERSION) ? ::Pod::VERSION : 'unknown'
         "customer_io couldn't hook into CocoaPods #{version}: its installer has no " \
           "#{missing_hook_steps.map { |step| "`#{step}`" }.join(' or ')} step, which customer_io uses to add the " \
-          'customerio-ios Swift package to its pods. Without it, the app fails to build with ' \
-          "`no such module 'CioDataPipelines'`. customer_io is tested with CocoaPods #{TESTED_COCOAPODS.join(' and ')}; " \
+          'customerio-ios Swift package to its pods. Without it, the build fails with `no such module` for ' \
+          "customerio-ios's modules. customer_io is tested with CocoaPods #{TESTED_COCOAPODS.join(' and ')}; " \
           "use one of those, or report this at #{ISSUES} with your CocoaPods version."
       end
 

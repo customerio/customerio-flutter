@@ -758,7 +758,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
       version = defined?(Pod::VERSION) ? Pod::VERSION : 'unknown'
       assert_includes error.message, "customer_io couldn't hook into CocoaPods #{version}"
       assert_includes error.message, '`validate_targets` or `run_podfile_post_install_hooks`'
-      assert_includes error.message, "no such module 'CioDataPipelines'"
+      assert_includes error.message, "`no such module` for customerio-ios's modules"
       assert_includes error.message, 'CocoaPods 1.16.2 and 1.17.0'
       assert_includes error.message, 'https://github.com/customerio/customerio-flutter/issues'
     end

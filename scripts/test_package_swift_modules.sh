@@ -32,9 +32,9 @@ swift_package() { # <dir> <name> <product>... : a package with one empty library
   done
 }
 
-optional=(Location LocationGeofence LiveActivities)
+optional=(Location LocationGeofence LiveActivities LiveActivities_Attributes LiveActivities_Templates)
 swift_package "$work/customerio-ios" customerio-ios DataPipelines MessagingInApp MessagingPushFCM CioFirebaseWrapper \
-  MessagingInbox "${optional[@]}" LiveActivities_Attributes LiveActivities_Templates
+  MessagingInbox "${optional[@]}"
 git -C "$work/customerio-ios" init -q
 git -C "$work/customerio-ios" add -A
 git -C "$work/customerio-ios" -c user.name=test -c user.email=test@example.com -c commit.gpgSign=false \
@@ -99,7 +99,7 @@ EOF
     failures=$((failures + 1))
     return
   fi
-  linked=$({ grep -oE 'links [A-Za-z]+' <<< "$output" || true; } | sed 's/links //' | sort -u | paste -sd ' ' -)
+  linked=$({ grep -oE 'links [A-Za-z_]+' <<< "$output" || true; } | sed 's/links //' | sort -u | paste -sd ' ' -)
   if [[ $linked == "$expected" ]]; then
     echo "ok   $name: ${linked:-none}"
   else
@@ -112,9 +112,11 @@ switches=$'customerio_location_enabled=true\ncustomerio_live_activities_enabled=
 # The monorepo root's file disagrees with what the app should get, and PWD points at it.
 root_switches=$'customerio_location_enabled=false\ncustomerio_live_activities_enabled=true'
 
-check app-switches 'LiveActivities Location' "$switches" '' in-app
+live_activities_and_location='LiveActivities LiveActivities_Attributes LiveActivities_Templates Location'
+
+check app-switches "$live_activities_and_location" "$switches" '' in-app
 check geofence-implies-location 'Location LocationGeofence' 'customerio_geofence_enabled=true' '' in-app
-check ios-folder-elsewhere 'LiveActivities Location' "$switches" '' elsewhere
+check ios-folder-elsewhere "$live_activities_and_location" "$switches" '' elsewhere
 # The app's own file decides, and the variable fills in the key it doesn't set.
 check app-file-in-a-monorepo 'Location' 'org.gradle.jvmargs=-Xmx4g' "$root_switches" in-app \
   -- PWD="$work/app-file-in-a-monorepo/repo" CIO_LOCATION=true
