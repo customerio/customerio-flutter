@@ -1,2 +1,2 @@
 // Don't modify this line - it's automatically updated
-const version = "6.0.2";
+const version = "6.0.3";

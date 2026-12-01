@@ -1,3 +1,9 @@
+## [6.0.3](https://github.com/customerio/customerio-flutter/compare/6.0.2...6.0.3) (2026-12-01)
+
+### Bug Fixes
+
+* update Customer.io iOS SDK to 5.4.1 ([#458](https://github.com/customerio/customerio-flutter/issues/458)) ([85b1f4a](https://github.com/customerio/customerio-flutter/commit/85b1f4a91150e59ac894137f2332d99f9a075e6e))
+
 ## [6.0.2](https://github.com/customerio/customerio-flutter/compare/6.0.1...6.0.2) (2026-12-01)
 
 ### Bug Fixes
