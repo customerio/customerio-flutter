@@ -83,7 +83,14 @@ Builds need Xcode 16 or newer: customerio-ios depends on jist 0.1.0, whose `Pack
 3. If you use CocoaPods, run `pod install` in `ios/` (or let `flutter build ios` run it). You don't need
    `pod update` or `pod repo update` for Customer.io.
 
-4. Build your app.
+4. Build your app through `ios/Runner.xcworkspace`, as `flutter build ios` does. With CocoaPods, building
+   `ios/Pods/Pods.xcodeproj` on its own, as some scripts and pod-prebuilding tools do, fails with
+   `Packages are not supported when using legacy build locations`, because the Pods project now has a Swift package.
+
+5. If you commit `ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved`, commit the version this build writes.
+   Do the same after every later plugin update that changes its `native_sdk_version`: `pod install` doesn't update the
+   file, and a CI build with `-onlyUsePackageVersionsFromResolvedFile` or `-disableAutomaticPackageResolution` fails
+   with `an out-of-date resolved file was detected` while it has the old version.
 
 ### Swift Package Manager on, with `customer_io` pod lines
 
