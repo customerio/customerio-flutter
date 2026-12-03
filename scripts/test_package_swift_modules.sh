@@ -3,7 +3,7 @@
 # the plugin reached through <app>/ios/Flutter/ephemeral/Packages/.packages/customer_io, a symlink into a pub cache, as
 # a dependency of a package outside the app, and built from / without PWD, as Xcode opened from the Dock builds it.
 # customerio-ios and the plugin's sources are stand-ins: a local repository with the same products (no network), and a
-# file that warns for each optional module it can import.
+# file that compiles only when it can import exactly the optional modules the case expects.
 # Usage: scripts/test_package_swift_modules.sh (needs Xcode's Swift and git)
 set -euo pipefail
 
@@ -67,7 +67,11 @@ check() {
   printf 'FLUTTER_APPLICATION_PATH=%s\n' "$app" > "$ios/Flutter/Generated.xcconfig"
   cp "$manifest" "$plugin/Package.swift"
   for module in "${optional[@]}"; do
-    printf '#if canImport(%s)\n#warning("links %s")\n#endif\n' "$module" "$module"
+    if [[ " $expected " == *" $module "* ]]; then
+      printf '#if !canImport(%s)\n#error("missing %s")\n#endif\n' "$module" "$module"
+    else
+      printf '#if canImport(%s)\n#error("unexpected %s")\n#endif\n' "$module" "$module"
+    fi
   done > "$plugin/Sources/customer_io/Modules.swift"
   ln -s "$plugin" "$packages/customer_io"
   swift_package "$packages/FlutterFramework" FlutterFramework FlutterFramework
@@ -92,21 +96,15 @@ EOF
   swift package --package-path "$root/workspace" config set-mirror \
     --original https://github.com/customerio/customerio-ios.git --mirror "$work/customerio-ios"
 
-  local output linked
+  local output
   # Only the case's own variables: none inherited from the shell running the test.
-  if ! output=$(cd / && env -u PWD -u CIO_LOCATION -u CIO_GEOFENCE -u CIO_LIVE_ACTIVITIES "$@" \
+  if output=$(cd / && env -u PWD -u CIO_LOCATION -u CIO_GEOFENCE -u CIO_LIVE_ACTIVITIES "$@" \
       swift build --package-path "$root/workspace" --scratch-path "$root/build" --manifest-cache none \
       --target customer_io 2>&1); then
-    echo "FAIL $name: the build failed"
-    echo "$output"
-    failures=$((failures + 1))
-    return
-  fi
-  linked=$({ grep -oE 'links [A-Za-z_]+' <<< "$output" || true; } | sed 's/links //' | sort -u | paste -sd ' ' -)
-  if [[ $linked == "$expected" ]]; then
-    echo "ok   $name: ${linked:-none}"
+    echo "ok   $name: ${expected:-none}"
   else
-    echo "FAIL $name: links '${linked:-none}', expected '${expected:-none}'"
+    echo "FAIL $name: expected ${expected:-none}"
+    echo "$output"
     failures=$((failures + 1))
   fi
 }
@@ -126,6 +124,37 @@ check app-file-in-a-monorepo 'Location' 'org.gradle.jvmargs=-Xmx4g' "$root_switc
 # An iOS-only app has no android/gradle.properties: a file above it isn't the app's, so only the variables count.
 check ios-only-app 'Location' - "$root_switches" in-app -- PWD="$work/ios-only-app/repo" CIO_LOCATION=true
 check gradle-properties-over-environment '' 'customerio_location_enabled=false' '' in-app -- CIO_LOCATION=true
+
+# The file reads as it does for the Android build: Java's properties format, and Groovy's toBoolean() for the value.
+# A key set to anything but true, y or 1 (trimmed, in any case), an empty value included, is off and the variable
+# doesn't apply.
+check empty-values-are-off '' $'customerio_location_enabled=\ncustomerio_live_activities_enabled' '' in-app \
+  -- CIO_LOCATION=true CIO_LIVE_ACTIVITIES=true
+# Java's trim() removes the characters up to U+0020 (here U+001F and U+0000), and not a no-break space (U+00A0).
+values=$'customerio_location_enabled=Y\ncustomerio_live_activities_enabled= \\u001f1\\u0000\t\n'
+values+=$'customerio_geofence_enabled=\\u00a0true'
+check values-gradle-accepts "$live_activities_and_location" "$values" '' in-app
+repeated=$'customerio_location_enabled=true\ncustomerio_live_activities_enabled=false\n'
+repeated+=$'customerio_location_enabled=false\ncustomerio_live_activities_enabled=true'
+check last-repeated-key-wins 'LiveActivities LiveActivities_Attributes LiveActivities_Templates' "$repeated" '' in-app
+check colon-and-whitespace-separators "$live_activities_and_location" \
+  $'customerio_location_enabled:true\n\f customerio_live_activities_enabled \t true' '' in-app
+# A backslash at the end of a line continues it, unless another backslash escapes it or the line is a comment.
+continued=$'# a comment \\\n! another comment \\\ncustomerio_location_enabled=tr\\\r\n    ue\n'
+continued+=$'example.dir=C:\\\\\ncustomerio_live_activities_enabled=y\n'
+continued+=$'customerio_geofence_enabled=false\\\ncustomerio_geofence_enabled=true'
+check continued-lines "$live_activities_and_location" "$continued" '' in-app
+# Escaped whitespace around a value decodes to whitespace, which the value's trim then removes.
+check escapes "$live_activities_and_location" \
+  $'customerio_location_enabled=\\t\\u0074rue\\r\\n\\f\ncustomerio\\_live_activities_enabled=\\y' '' in-app
+# A malformed \uXXXX fails the Gradle build. Here the rest of the file still applies, and a value with one is off.
+malformed=$'systemProp.example.path=C:\\users\\example\ncustomerio_location_enabled=true\n'
+malformed+=$'customerio_geofence_enabled=false\ncustomerio_live_activities_enabled=true\\u000'
+check malformed-escapes 'Location' "$malformed" '' in-app -- CIO_GEOFENCE=true CIO_LIVE_ACTIVITIES=true
+# Gradle reads the file's bytes as ISO 8859-1, so other encodings don't stop it, and a byte order mark is part of the
+# first key.
+check latin-1-bytes 'Location' $'# Caf\xe9\ncustomerio_location_enabled=true' '' in-app
+check byte-order-mark '' $'\xef\xbb\xbfcustomerio_location_enabled=true' '' in-app
 
 if ((failures)); then
   echo "$failures case(s) failed"

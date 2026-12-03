@@ -12,6 +12,8 @@ import Foundation
 //      customerio_location_enabled=true
 //      customerio_geofence_enabled=true
 //      customerio_live_activities_enabled=true
+//    The file is read as the Android build reads it: `true`, `y` or `1`, in any case, turns a module on, and any other
+//    value, an empty one included, turns it off.
 //    Swift Package Manager caches what this file evaluates to and doesn't notice a change to gradle.properties, so
 //    after changing a key, delete ~/Library/Caches/org.swift.swiftpm/manifests before building again.
 //
@@ -24,9 +26,9 @@ import Foundation
 // module, since geofence reacts to location fixes published by it.
 //
 
-/// Reads a value for the given key from a Java-style .properties file.
-/// Returns nil if the file cannot be read or the key is not found.
-func readProperty(_ key: String, from path: String) -> String? {
+/// A setting in an .xcconfig file, such as Flutter's Generated.xcconfig. Nil when the file can't be read or doesn't set
+/// it.
+func readXcconfigSetting(_ key: String, from path: String) -> String? {
     guard let content = try? String(contentsOfFile: path, encoding: .utf8) else {
         return nil
     }
@@ -42,6 +44,135 @@ func readProperty(_ key: String, from path: String) -> String? {
         }
     }
     return nil
+}
+
+// java.util.Properties' whitespace: space, tab and form feed.
+func isPropertiesWhitespace(_ c: UInt16) -> Bool {
+    c == 0x20 || c == 0x09 || c == 0x0C
+}
+
+let backslash: UInt16 = 0x5C
+let carriageReturn: UInt16 = 0x0D
+let lineFeed: UInt16 = 0x0A
+
+/// The logical lines of a .properties file, as java.util.Properties' LineReader reads them: blank lines and comment
+/// lines (`#` or `!` first) skipped, leading whitespace removed, and a line that ends in an odd number of backslashes
+/// joined with the next one, minus that backslash and the next line's leading whitespace. A comment doesn't continue.
+func propertiesLines(_ text: [UInt16]) -> [[UInt16]] {
+    var lines: [[UInt16]] = []
+    var line: [UInt16] = []
+    var start = 0
+    while start < text.count {
+        var end = start
+        while end < text.count && text[end] != carriageReturn && text[end] != lineFeed {
+            end += 1
+        }
+        let physicalLine = text[start..<end].drop(while: isPropertiesWhitespace)
+        // \r\n is one line break.
+        start = end + (end + 1 < text.count && text[end] == carriageReturn && text[end + 1] == lineFeed ? 2 : 1)
+        // A blank line, or a comment (# or !), where a logical line would start.
+        if line.isEmpty && (physicalLine.isEmpty || physicalLine.first == 0x23 || physicalLine.first == 0x21) {
+            continue
+        }
+        line += physicalLine
+        if line.reversed().prefix(while: { $0 == backslash }).count % 2 == 1 {
+            line.removeLast()
+        } else {
+            lines.append(line)
+            line = []
+        }
+    }
+    if !line.isEmpty {
+        lines.append(line)
+    }
+    return lines
+}
+
+/// Text from a .properties file with its backslash escapes decoded, as java.util.Properties' loadConvert does: `\t`,
+/// `\n`, `\r`, `\f`, `\uXXXX`, and a backslash before any other character dropped. Nil for a malformed `\uXXXX`.
+func decodePropertiesEscapes(_ text: ArraySlice<UInt16>) -> String? {
+    var decoded: [UInt16] = []
+    var index = text.startIndex
+    while index < text.endIndex {
+        var c = text[index]
+        index += 1
+        if c == backslash {
+            // In range: a logical line never ends in an escaping backslash, and neither does a key.
+            c = text[index]
+            index += 1
+            switch c {
+            case 0x75: // u
+                guard text.endIndex - index >= 4 else { return nil }
+                c = 0
+                for digit in text[index..<index + 4] {
+                    switch digit {
+                    case 0x30...0x39: c = c << 4 | (digit - 0x30)
+                    case 0x41...0x46: c = c << 4 | (digit - 0x41 + 10)
+                    case 0x61...0x66: c = c << 4 | (digit - 0x61 + 10)
+                    default: return nil
+                    }
+                }
+                index += 4
+            case 0x74: c = 0x09 // t
+            case 0x72: c = carriageReturn // r
+            case 0x6E: c = lineFeed // n
+            case 0x66: c = 0x0C // f
+            default: break
+            }
+        }
+        decoded.append(c)
+    }
+    return String(decoding: decoded, as: UTF16.self)
+}
+
+/// The keys and values in a .properties file, read as Gradle reads gradle.properties: java.util.Properties.load on the
+/// file's bytes as ISO 8859-1. A key ends at the first `=`, `:` or whitespace that isn't escaped, the value starts
+/// after that separator and any whitespace around it, and the last of a repeated key wins. A malformed `\uXXXX` fails
+/// the Gradle build; here a value with one reads as empty, so its key is set but off, a key with one is skipped, and
+/// the rest of the file still applies. Nil when the file can't be read.
+func readProperties(at path: String) -> [String: String]? {
+    guard let bytes = FileManager.default.contents(atPath: path) else {
+        return nil
+    }
+    var properties: [String: String] = [:]
+    for line in propertiesLines(bytes.map { UInt16($0) }) {
+        var keyEnd = 0
+        var valueStart = line.count
+        var hasSeparator = false
+        var precedingBackslash = false
+        while keyEnd < line.count {
+            let c = line[keyEnd]
+            if !precedingBackslash && (c == 0x3D || c == 0x3A || isPropertiesWhitespace(c)) { // = or :
+                valueStart = keyEnd + 1
+                hasSeparator = !isPropertiesWhitespace(c)
+                break
+            }
+            precedingBackslash = c == backslash && !precedingBackslash
+            keyEnd += 1
+        }
+        while valueStart < line.count {
+            let c = line[valueStart]
+            if !hasSeparator && (c == 0x3D || c == 0x3A) {
+                hasSeparator = true
+            } else if !isPropertiesWhitespace(c) {
+                break
+            }
+            valueStart += 1
+        }
+        if let key = decodePropertiesEscapes(line[..<keyEnd]) {
+            properties[key] = decodePropertiesEscapes(line[valueStart...]) ?? ""
+        }
+    }
+    return properties
+}
+
+/// Groovy's String.toBoolean(), which the Android build applies to these keys: true for `true` and `y` in any case,
+/// and for `1`, once the characters up to U+0020 are trimmed from both ends, as Java's String.trim() does.
+func isGroovyTrue(_ value: String) -> Bool {
+    switch value.trimmingCharacters(in: CharacterSet(charactersIn: "\u{0}"..."\u{20}")).lowercased() {
+    case "true", "y", "1": return true
+    default: return false
+    }
 }
 
 /// The nearest android/gradle.properties at or above `startDir`, checking up to 15 folders.
@@ -71,8 +202,10 @@ let environment = ProcessInfo.processInfo.environment
 let gradleProperties: String? = {
     let packageDirectory = Context.packageDirectory
     if let range = packageDirectory.range(of: "/Flutter/ephemeral/Packages/.packages/", options: .backwards),
-       let app = readProperty("FLUTTER_APPLICATION_PATH",
-                              from: String(packageDirectory[..<range.lowerBound]) + "/Flutter/Generated.xcconfig") {
+       let app = readXcconfigSetting(
+           "FLUTTER_APPLICATION_PATH",
+           from: String(packageDirectory[..<range.lowerBound]) + "/Flutter/Generated.xcconfig"
+       ) {
         let path = (app as NSString).appendingPathComponent("android/gradle.properties")
         return FileManager.default.fileExists(atPath: path) ? path : nil
     }
@@ -82,11 +215,13 @@ let gradleProperties: String? = {
         .first
 }()
 
+let gradlePropertyValues = gradleProperties.flatMap(readProperties)
+
 /// Whether an optional module is turned on: by its key in the app's android/gradle.properties, or, when that file
 /// doesn't set the key, by its environment variable. Off when neither says so.
 func isModuleEnabled(propertyKey: String, envKey: String) -> Bool {
-    if let path = gradleProperties, let value = readProperty(propertyKey, from: path) {
-        return value.lowercased() == "true"
+    if let value = gradlePropertyValues?[propertyKey] {
+        return isGroovyTrue(value)
     }
     return environment[envKey]?.lowercased() == "true"
 }
@@ -154,7 +289,7 @@ let package = Package(
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
         // Pinned exactly, matching `native_sdk_version` in pubspec.yaml and the podspec, so one
         // plugin version always resolves one native SDK across every package manager.
-        .package(url: "https://github.com/customerio/customerio-ios.git", exact: "5.4.3")
+        .package(url: "https://github.com/customerio/customerio-ios.git", exact: "5.4.4")
     ],
     targets: [
         .target(
