@@ -144,8 +144,9 @@ continued=$'# a comment \\\n! another comment \\\ncustomerio_location_enabled=tr
 continued+=$'example.dir=C:\\\\\ncustomerio_live_activities_enabled=y\n'
 continued+=$'customerio_geofence_enabled=false\\\ncustomerio_geofence_enabled=true'
 check continued-lines "$live_activities_and_location" "$continued" '' in-app
+# Escaped whitespace around a value decodes to whitespace, which the value's trim then removes.
 check escapes "$live_activities_and_location" \
-  $'customerio_location_enabled=\\u0074rue\ncustomerio\\_live_activities_enabled=\\y' '' in-app
+  $'customerio_location_enabled=\\t\\u0074rue\\r\\n\\f\ncustomerio\\_live_activities_enabled=\\y' '' in-app
 # A malformed \uXXXX fails the Gradle build. Here the rest of the file still applies, and a value with one is off.
 malformed=$'systemProp.example.path=C:\\users\\example\ncustomerio_location_enabled=true\n'
 malformed+=$'customerio_geofence_enabled=false\ncustomerio_live_activities_enabled=true\\u000'
