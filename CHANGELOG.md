@@ -1,3 +1,9 @@
+## [6.0.5](https://github.com/customerio/customerio-flutter/compare/6.0.4...6.0.5) (2026-12-03)
+
+### Bug Fixes
+
+* read iOS module switches from gradle.properties the way Android does, and update Customer.io iOS SDK to 5.4.4 ([#462](https://github.com/customerio/customerio-flutter/issues/462)) ([9e2f17a](https://github.com/customerio/customerio-flutter/commit/9e2f17a30cca841e32cfd5e14e28f1a26e61a1df))
+
 ## [6.0.4](https://github.com/customerio/customerio-flutter/compare/6.0.3...6.0.4) (2026-12-03)
 
 ### Bug Fixes
