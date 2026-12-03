@@ -139,10 +139,11 @@ repeated+=$'customerio_location_enabled=false\ncustomerio_live_activities_enable
 check last-repeated-key-wins 'LiveActivities LiveActivities_Attributes LiveActivities_Templates' "$repeated" '' in-app
 check colon-and-whitespace-separators "$live_activities_and_location" \
   $'customerio_location_enabled:true\n\f customerio_live_activities_enabled \t true' '' in-app
-# A backslash at the end of a line continues it, except in a comment.
-continued=$'# a comment \\\ncustomerio_location_enabled=tr\\\r\n    ue\n'
-continued+=$'customerio_live_activities_enabled=false\\\ncustomerio_geofence_enabled=true'
-check continued-lines 'Location' "$continued" '' in-app
+# A backslash at the end of a line continues it, unless another backslash escapes it or the line is a comment.
+continued=$'# a comment \\\n! another comment \\\ncustomerio_location_enabled=tr\\\r\n    ue\n'
+continued+=$'example.dir=C:\\\\\ncustomerio_live_activities_enabled=y\n'
+continued+=$'customerio_geofence_enabled=false\\\ncustomerio_geofence_enabled=true'
+check continued-lines "$live_activities_and_location" "$continued" '' in-app
 check escapes "$live_activities_and_location" \
   $'customerio_location_enabled=\\u0074rue\ncustomerio\\_live_activities_enabled=\\y' '' in-app
 # A malformed \uXXXX fails the Gradle build. Here the rest of the file still applies, and a value with one is off.
