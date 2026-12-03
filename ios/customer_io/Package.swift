@@ -61,50 +61,28 @@ let lineFeed: UInt16 = 0x0A
 func propertiesLines(_ text: [UInt16]) -> [[UInt16]] {
     var lines: [[UInt16]] = []
     var line: [UInt16] = []
-    var skipWhitespace = true
-    var continuing = false
-    var precedingBackslash = false
-    var index = 0
-    while index < text.count {
-        let c = text[index]
-        index += 1
-        if skipWhitespace {
-            if isPropertiesWhitespace(c) || (!continuing && (c == carriageReturn || c == lineFeed)) {
-                continue
-            }
-            skipWhitespace = false
-            continuing = false
+    var start = 0
+    while start < text.count {
+        var end = start
+        while end < text.count && text[end] != carriageReturn && text[end] != lineFeed {
+            end += 1
         }
-        if line.isEmpty && (c == 0x23 || c == 0x21) { // # or !
-            while index < text.count && text[index] != carriageReturn && text[index] != lineFeed {
-                index += 1
-            }
-            skipWhitespace = true
+        let physicalLine = text[start..<end].drop(while: isPropertiesWhitespace)
+        // \r\n is one line break.
+        start = end + (end + 1 < text.count && text[end] == carriageReturn && text[end + 1] == lineFeed ? 2 : 1)
+        // A blank line, or a comment (# or !), where a logical line would start.
+        if line.isEmpty && (physicalLine.isEmpty || physicalLine.first == 0x23 || physicalLine.first == 0x21) {
             continue
         }
-        if c != carriageReturn && c != lineFeed {
-            line.append(c)
-            precedingBackslash = c == backslash && !precedingBackslash
-        } else if line.isEmpty {
-            skipWhitespace = true
-        } else if precedingBackslash {
+        line += physicalLine
+        if line.reversed().prefix(while: { $0 == backslash }).count % 2 == 1 {
             line.removeLast()
-            precedingBackslash = false
-            skipWhitespace = true
-            continuing = true
-            if c == carriageReturn && index < text.count && text[index] == lineFeed {
-                index += 1
-            }
         } else {
             lines.append(line)
             line = []
-            skipWhitespace = true
         }
     }
     if !line.isEmpty {
-        if precedingBackslash {
-            line.removeLast()
-        }
         lines.append(line)
     }
     return lines

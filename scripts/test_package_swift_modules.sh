@@ -130,8 +130,10 @@ check gradle-properties-over-environment '' 'customerio_location_enabled=false' 
 # doesn't apply.
 check empty-values-are-off '' $'customerio_location_enabled=\ncustomerio_live_activities_enabled' '' in-app \
   -- CIO_LOCATION=true CIO_LIVE_ACTIVITIES=true
-check values-gradle-accepts "$live_activities_and_location" \
-  $'customerio_location_enabled=Y\ncustomerio_live_activities_enabled= 1\t' '' in-app
+# Java's trim() removes the characters up to U+0020 (here U+001F and U+0000), and not a no-break space (U+00A0).
+values=$'customerio_location_enabled=Y\ncustomerio_live_activities_enabled= \\u001f1\\u0000\t\n'
+values+=$'customerio_geofence_enabled=\\u00a0true'
+check values-gradle-accepts "$live_activities_and_location" "$values" '' in-app
 repeated=$'customerio_location_enabled=true\ncustomerio_live_activities_enabled=false\n'
 repeated+=$'customerio_location_enabled=false\ncustomerio_live_activities_enabled=true'
 check last-repeated-key-wins 'LiveActivities LiveActivities_Attributes LiveActivities_Templates' "$repeated" '' in-app
