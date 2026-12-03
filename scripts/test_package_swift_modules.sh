@@ -67,7 +67,7 @@ check() {
   printf 'FLUTTER_APPLICATION_PATH=%s\n' "$app" > "$ios/Flutter/Generated.xcconfig"
   cp "$manifest" "$plugin/Package.swift"
   for module in "${optional[@]}"; do
-    printf '#if canImport(%s)\n#warning("links %s")\n#endif\n' "$module" "$module"
+    printf '#if canImport(%s)\n#warning("links %s.")\n#endif\n' "$module" "$module"
   done > "$plugin/Sources/customer_io/Modules.swift"
   ln -s "$plugin" "$packages/customer_io"
   swift_package "$packages/FlutterFramework" FlutterFramework FlutterFramework
@@ -102,7 +102,10 @@ EOF
     failures=$((failures + 1))
     return
   fi
-  linked=$({ grep -oE 'links [A-Za-z_]+' <<< "$output" || true; } | sed 's/links //' | sort -u | paste -sd ' ' -)
+  # Each warning appears several times, and SwiftPM's progress lines can land in the middle of one, so only a name
+  # with its full stop counts.
+  linked=$({ grep -oE 'links [A-Za-z_]+\.' <<< "$output" || true; } | sed -E 's/links (.*)\./\1/' | sort -u |
+    paste -sd ' ' -)
   if [[ $linked == "$expected" ]]; then
     echo "ok   $name: ${linked:-none}"
   else
@@ -126,6 +129,29 @@ check app-file-in-a-monorepo 'Location' 'org.gradle.jvmargs=-Xmx4g' "$root_switc
 # An iOS-only app has no android/gradle.properties: a file above it isn't the app's, so only the variables count.
 check ios-only-app 'Location' - "$root_switches" in-app -- PWD="$work/ios-only-app/repo" CIO_LOCATION=true
 check gradle-properties-over-environment '' 'customerio_location_enabled=false' '' in-app -- CIO_LOCATION=true
+
+# The file reads as it does for the Android build: Java's properties format, and Groovy's toBoolean() for the value.
+# A key set to anything but true, y or 1 (trimmed, in any case), an empty value included, is off and the variable
+# doesn't apply.
+check empty-values-are-off '' $'customerio_location_enabled=\ncustomerio_live_activities_enabled' '' in-app \
+  -- CIO_LOCATION=true CIO_LIVE_ACTIVITIES=true
+check values-gradle-accepts "$live_activities_and_location" \
+  $'customerio_location_enabled=Y\ncustomerio_live_activities_enabled= 1\t' '' in-app
+repeated=$'customerio_location_enabled=true\ncustomerio_live_activities_enabled=false\n'
+repeated+=$'customerio_location_enabled=false\ncustomerio_live_activities_enabled=true'
+check last-repeated-key-wins 'LiveActivities LiveActivities_Attributes LiveActivities_Templates' "$repeated" '' in-app
+check colon-and-whitespace-separators "$live_activities_and_location" \
+  $'customerio_location_enabled:true\n\f customerio_live_activities_enabled \t true' '' in-app
+# A backslash at the end of a line continues it, except in a comment.
+continued=$'customerio_location_enabled=tr\\\r\n    ue\n# a comment \\\n'
+continued+=$'customerio_live_activities_enabled=false\\\ncustomerio_geofence_enabled=true'
+check continued-lines 'Location' "$continued" '' in-app
+check escapes "$live_activities_and_location" \
+  $'customerio_location_enabled=\\u0074rue\ncustomerio\\_live_activities_enabled=\\y' '' in-app
+# Gradle reads the file's bytes as ISO 8859-1, so other encodings don't stop it, and a byte order mark is part of the
+# first key.
+check latin-1-bytes 'Location' $'# Caf\xe9\ncustomerio_location_enabled=true' '' in-app
+check byte-order-mark '' $'\xef\xbb\xbfcustomerio_location_enabled=true' '' in-app
 
 if ((failures)); then
   echo "$failures case(s) failed"
