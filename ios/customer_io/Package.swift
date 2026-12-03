@@ -149,9 +149,9 @@ func decodePropertiesEscapes(_ text: ArraySlice<UInt16>) -> String? {
 
 /// The keys and values in a .properties file, read as Gradle reads gradle.properties: java.util.Properties.load on the
 /// file's bytes as ISO 8859-1. A key ends at the first `=`, `:` or whitespace that isn't escaped, the value starts
-/// after that separator and any whitespace around it, and the last of a repeated key wins. A line with a malformed
-/// `\uXXXX` fails the Gradle build; here it's skipped, so the rest of the file still applies. Nil when the file can't
-/// be read.
+/// after that separator and any whitespace around it, and the last of a repeated key wins. A malformed `\uXXXX` fails
+/// the Gradle build; here a value with one reads as empty, so its key is set but off, a key with one is skipped, and
+/// the rest of the file still applies. Nil when the file can't be read.
 func readProperties(at path: String) -> [String: String]? {
     guard let bytes = FileManager.default.contents(atPath: path) else {
         return nil
@@ -181,9 +181,8 @@ func readProperties(at path: String) -> [String: String]? {
             }
             valueStart += 1
         }
-        if let key = decodePropertiesEscapes(line[..<keyEnd]),
-           let value = decodePropertiesEscapes(line[valueStart...]) {
-            properties[key] = value
+        if let key = decodePropertiesEscapes(line[..<keyEnd]) {
+            properties[key] = decodePropertiesEscapes(line[valueStart...]) ?? ""
         }
     }
     return properties

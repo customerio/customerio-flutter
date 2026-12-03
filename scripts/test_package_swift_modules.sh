@@ -138,15 +138,15 @@ check last-repeated-key-wins 'LiveActivities LiveActivities_Attributes LiveActiv
 check colon-and-whitespace-separators "$live_activities_and_location" \
   $'customerio_location_enabled:true\n\f customerio_live_activities_enabled \t true' '' in-app
 # A backslash at the end of a line continues it, except in a comment.
-continued=$'customerio_location_enabled=tr\\\r\n    ue\n# a comment \\\n'
+continued=$'# a comment \\\ncustomerio_location_enabled=tr\\\r\n    ue\n'
 continued+=$'customerio_live_activities_enabled=false\\\ncustomerio_geofence_enabled=true'
 check continued-lines 'Location' "$continued" '' in-app
 check escapes "$live_activities_and_location" \
   $'customerio_location_enabled=\\u0074rue\ncustomerio\\_live_activities_enabled=\\y' '' in-app
-# A line with a malformed \uXXXX fails the Gradle build. Here it's skipped, and the rest of the file still applies.
-malformed=$'systemProp.example.path=C:\\users\\example\n'
-malformed+=$'customerio_location_enabled=true\ncustomerio_live_activities_enabled=false'
-check malformed-escape-elsewhere 'Location' "$malformed" '' in-app -- CIO_LIVE_ACTIVITIES=true
+# A malformed \uXXXX fails the Gradle build. Here the rest of the file still applies, and a value with one is off.
+malformed=$'systemProp.example.path=C:\\users\\example\ncustomerio_location_enabled=true\n'
+malformed+=$'customerio_geofence_enabled=false\ncustomerio_live_activities_enabled=true\\u000'
+check malformed-escapes 'Location' "$malformed" '' in-app -- CIO_GEOFENCE=true CIO_LIVE_ACTIVITIES=true
 # Gradle reads the file's bytes as ISO 8859-1, so other encodings don't stop it, and a byte order mark is part of the
 # first key.
 check latin-1-bytes 'Location' $'# Caf\xe9\ncustomerio_location_enabled=true' '' in-app
