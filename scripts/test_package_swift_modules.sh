@@ -3,7 +3,7 @@
 # the plugin reached through <app>/ios/Flutter/ephemeral/Packages/.packages/customer_io, a symlink into a pub cache, as
 # a dependency of a package outside the app, and built from / without PWD, as Xcode opened from the Dock builds it.
 # customerio-ios and the plugin's sources are stand-ins: a local repository with the same products (no network), and a
-# file that warns for each optional module it can import.
+# file that compiles only when it can import exactly the optional modules the case expects.
 # Usage: scripts/test_package_swift_modules.sh (needs Xcode's Swift and git)
 set -euo pipefail
 
@@ -67,7 +67,11 @@ check() {
   printf 'FLUTTER_APPLICATION_PATH=%s\n' "$app" > "$ios/Flutter/Generated.xcconfig"
   cp "$manifest" "$plugin/Package.swift"
   for module in "${optional[@]}"; do
-    printf '#if canImport(%s)\n#warning("links %s.")\n#endif\n' "$module" "$module"
+    if [[ " $expected " == *" $module "* ]]; then
+      printf '#if !canImport(%s)\n#error("missing %s")\n#endif\n' "$module" "$module"
+    else
+      printf '#if canImport(%s)\n#error("unexpected %s")\n#endif\n' "$module" "$module"
+    fi
   done > "$plugin/Sources/customer_io/Modules.swift"
   ln -s "$plugin" "$packages/customer_io"
   swift_package "$packages/FlutterFramework" FlutterFramework FlutterFramework
@@ -92,24 +96,15 @@ EOF
   swift package --package-path "$root/workspace" config set-mirror \
     --original https://github.com/customerio/customerio-ios.git --mirror "$work/customerio-ios"
 
-  local output linked
+  local output
   # Only the case's own variables: none inherited from the shell running the test.
-  if ! output=$(cd / && env -u PWD -u CIO_LOCATION -u CIO_GEOFENCE -u CIO_LIVE_ACTIVITIES "$@" \
+  if output=$(cd / && env -u PWD -u CIO_LOCATION -u CIO_GEOFENCE -u CIO_LIVE_ACTIVITIES "$@" \
       swift build --package-path "$root/workspace" --scratch-path "$root/build" --manifest-cache none \
       --target customer_io 2>&1); then
-    echo "FAIL $name: the build failed"
-    echo "$output"
-    failures=$((failures + 1))
-    return
-  fi
-  # Each warning appears several times, and SwiftPM's progress lines can land in the middle of one, so only a name
-  # with its full stop counts.
-  linked=$({ grep -oE 'links [A-Za-z_]+\.' <<< "$output" || true; } | sed -E 's/links (.*)\./\1/' | sort -u |
-    paste -sd ' ' -)
-  if [[ $linked == "$expected" ]]; then
-    echo "ok   $name: ${linked:-none}"
+    echo "ok   $name: ${expected:-none}"
   else
-    echo "FAIL $name: links '${linked:-none}', expected '${expected:-none}'"
+    echo "FAIL $name: expected ${expected:-none}"
+    echo "$output"
     failures=$((failures + 1))
   fi
 }
@@ -148,6 +143,10 @@ continued+=$'customerio_live_activities_enabled=false\\\ncustomerio_geofence_ena
 check continued-lines 'Location' "$continued" '' in-app
 check escapes "$live_activities_and_location" \
   $'customerio_location_enabled=\\u0074rue\ncustomerio\\_live_activities_enabled=\\y' '' in-app
+# A line with a malformed \uXXXX fails the Gradle build. Here it's skipped, and the rest of the file still applies.
+malformed=$'systemProp.example.path=C:\\users\\example\n'
+malformed+=$'customerio_location_enabled=true\ncustomerio_live_activities_enabled=false'
+check malformed-escape-elsewhere 'Location' "$malformed" '' in-app -- CIO_LIVE_ACTIVITIES=true
 # Gradle reads the file's bytes as ISO 8859-1, so other encodings don't stop it, and a byte order mark is part of the
 # first key.
 check latin-1-bytes 'Location' $'# Caf\xe9\ncustomerio_location_enabled=true' '' in-app

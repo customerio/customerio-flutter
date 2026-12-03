@@ -149,8 +149,9 @@ func decodePropertiesEscapes(_ text: ArraySlice<UInt16>) -> String? {
 
 /// The keys and values in a .properties file, read as Gradle reads gradle.properties: java.util.Properties.load on the
 /// file's bytes as ISO 8859-1. A key ends at the first `=`, `:` or whitespace that isn't escaped, the value starts
-/// after that separator and any whitespace around it, and the last of a repeated key wins. Nil when the file can't be
-/// read, or has a malformed `\uXXXX`, which fails the Gradle build too.
+/// after that separator and any whitespace around it, and the last of a repeated key wins. A line with a malformed
+/// `\uXXXX` fails the Gradle build; here it's skipped, so the rest of the file still applies. Nil when the file can't
+/// be read.
 func readProperties(at path: String) -> [String: String]? {
     guard let bytes = FileManager.default.contents(atPath: path) else {
         return nil
@@ -180,11 +181,10 @@ func readProperties(at path: String) -> [String: String]? {
             }
             valueStart += 1
         }
-        guard let key = decodePropertiesEscapes(line[..<keyEnd]),
-              let value = decodePropertiesEscapes(line[valueStart...]) else {
-            return nil
+        if let key = decodePropertiesEscapes(line[..<keyEnd]),
+           let value = decodePropertiesEscapes(line[valueStart...]) {
+            properties[key] = value
         }
-        properties[key] = value
     }
     return properties
 }
@@ -192,15 +192,10 @@ func readProperties(at path: String) -> [String: String]? {
 /// Groovy's String.toBoolean(), which the Android build applies to these keys: true for `true` and `y` in any case,
 /// and for `1`, once the characters up to U+0020 are trimmed from both ends, as Java's String.trim() does.
 func isGroovyTrue(_ value: String) -> Bool {
-    var units = Array(value.utf16)[...]
-    while let first = units.first, first <= 0x20 {
-        units.removeFirst()
+    switch value.trimmingCharacters(in: CharacterSet(charactersIn: "\u{0}"..."\u{20}")).lowercased() {
+    case "true", "y", "1": return true
+    default: return false
     }
-    while let last = units.last, last <= 0x20 {
-        units.removeLast()
-    }
-    let lowercased = units.map { (0x41...0x5A).contains($0) ? $0 + 0x20 : $0 }
-    return lowercased == Array("true".utf16) || lowercased == Array("y".utf16) || lowercased == Array("1".utf16)
 }
 
 /// The nearest android/gradle.properties at or above `startDir`, checking up to 15 folders.
