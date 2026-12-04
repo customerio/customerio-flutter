@@ -36,6 +36,16 @@ from `android/gradle.properties`. Clear Swift Package Manager's manifest cache a
 build and archive with the Flutter CLI from your app's root folder (see
 [Optional modules with Swift Package Manager](doc/migrate-5-to-6.md#optional-modules-with-swift-package-manager)).
 
+# FCM push on iOS
+
+With Swift Package Manager on, the plugin links FCM, and your app gets FirebaseMessaging from FlutterFire's
+`firebase_messaging`, which brings Firebase 13 from `firebase_core` 5.0.0.
+
+With CocoaPods, apps on `pod 'customer_io/fcm'` need no change. It installs the FirebaseMessaging pod, and 12.19.0 is
+the last FirebaseMessaging pod Firebase published, so those apps get no further FirebaseMessaging fixes. When you want
+Firebase 13, [FCM on iOS with Firebase 13](doc/fcm-firebase-13.md) moves FirebaseMessaging to your app with
+`customer_io/fcm-core`.
+
 # Rich push
 
 A Notification Service Extension links the push module from the customerio-ios Swift package. With Swift Package

@@ -11,6 +11,7 @@ on:
       - 'scripts/test_cocoapods_deployment_target.rb'
       - 'scripts/test_cocoapods_swift_packages.rb'
       - 'scripts/check_cocoapods_swift_package_install.rb'
+      - 'scripts/build_cocoapods_fcm_fixture.sh'
       - 'scripts/audit_cocoapods_deployment_targets.rb'
       - 'apps/scripts/update_sample_app_sdk_version.dart'
       - 'apps/flutter_sample_spm/.flutter-version'
@@ -37,3 +38,54 @@ jobs:
       verification_only: true
       ios_flutter_version_source: pinned
     secrets: inherit
+
+  # The CocoaPods sample gets FirebaseMessaging from FlutterFire's pods. A fresh app builds the other two CocoaPods FCM
+  # setups for the simulator, next to the sample's job: `customer_io/fcm-core` with Firebase's Swift package on Runner,
+  # and `customer_io/fcm`.
+  build-fcm-fixture:
+    name: CocoaPods FCM fixture (${{ matrix.setup }})
+    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        setup: [firebase-package, fcm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Report and verify toolchain family
+        uses: customerio/mobile-ci-tools/github-actions/ios/report-toolchain/v1@main
+        with:
+          expected-xcode-major: '27'
+          expected-ios-sdk-major: '27'
+
+      - name: Select pinned Flutter
+        id: flutter-pin
+        run: |
+          ./apps/scripts/verify_xcode27_flutter_version.sh
+          echo "version=$(<apps/flutter_sample_cocoapods/.flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: ${{ steps.flutter-pin.outputs.version }}
+          install-sample-dependencies: 'false'
+
+      - name: Verify installed pinned Flutter
+        run: ./apps/scripts/verify_xcode27_flutter_version.sh --installed
+
+      # CocoaPods from the CocoaPods sample's Gemfile.
+      - name: Install Ruby
+        uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: apps/flutter_sample_cocoapods
+
+      - name: Setup iOS environment
+        uses: customerio/mobile-ci-tools/github-actions/ios/setup-ios/v1@main
+        with:
+          xcode-version: ''
+
+      - name: Build the fixture app for the simulator
+        run: ./scripts/build_cocoapods_fcm_fixture.sh "$RUNNER_TEMP/fcm-fixture" "$SETUP"
+        env:
+          SETUP: ${{ matrix.setup }}

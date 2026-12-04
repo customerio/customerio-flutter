@@ -525,10 +525,6 @@ jobs:
         id: ios_build_verify
         run: flutter build ios --no-codesign
 
-      - name: Build iOS app for the simulator (pinned Flutter)
-        if: ${{ inputs.ios_flutter_version_source == 'pinned' }}
-        run: flutter build ios --simulator --debug
-
       - name: Determine SDK Version
         shell: bash
         id: determine-sdk-version
