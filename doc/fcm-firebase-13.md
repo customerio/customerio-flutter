@@ -2,18 +2,18 @@
 
 Firebase stopped publishing CocoaPods pods after 12.19: Firebase 13 and later ship only as a Swift package.
 
-Apps on `pod 'customer_io/fcm'` need no change today. It keeps installing the FirebaseMessaging pod, which stays on
-12.19.0, Firebase's last pod, so those apps get no further Firebase fixes (with FlutterFire's pods, the app gets the
-version FlutterFire pins). When you want Firebase 13, this guide moves FirebaseMessaging to your app with
-`customer_io/fcm-core`.
+Apps on `pod 'customer_io/fcm'` need no change today. It keeps installing the FirebaseMessaging pod, and 12.19.0 is the
+last FirebaseMessaging pod Firebase published, so those apps get no further FirebaseMessaging fixes (with FlutterFire's
+pods, the app gets the version FlutterFire pins). When you want Firebase 13, this guide moves FirebaseMessaging to your
+app with `customer_io/fcm-core`.
 
 ## Find your setup
 
 | Your setup | Firebase you get | What to do |
 | --- | --- | --- |
 | Swift Package Manager on (the default), with FlutterFire's `firebase_messaging` | What your FlutterFire version pins: Firebase 13 from `firebase_core` 5.0.0, an older Firebase before that | Nothing in the plugin. The plugin's `Package.swift` links FCM without Firebase, so upgrading FlutterFire upgrades Firebase. For Firebase 13, use `firebase_core` 5.0.0 and `firebase_messaging` 17.0.0 or later. |
-| CocoaPods, with FlutterFire's `firebase_messaging` | What your FlutterFire version pins, Firebase 12 at most, since there are no newer pods | Nothing today: `customer_io/fcm` and `customer_io/fcm-core` both use FlutterFire's FirebaseMessaging pod. For Firebase 13, turn on Swift Package Manager for the app and upgrade to `firebase_core` 5.0.0 and `firebase_messaging` 17.0.0 or later. |
-| CocoaPods, without FlutterFire (for example an add-to-app host app) | FirebaseMessaging 12.19.0 with `customer_io/fcm` | Nothing today. For Firebase 13, follow the steps below. |
+| CocoaPods, with FlutterFire's `firebase_messaging` | What your FlutterFire version pins, Firebase 12 at most, since there are no newer pods | Nothing today: `customer_io/fcm` and `customer_io/fcm-core` both use FlutterFire's FirebaseMessaging pod. For Firebase 13, turn on Swift Package Manager for the app, upgrade to `firebase_core` 5.0.0 and `firebase_messaging` 17.0.0 or later, and remove the `customer_io` lines from `ios/Podfile` ([steps](migrate-5-to-6.md#swift-package-manager-on-with-customer_io-pod-lines)). Add-to-app modules install plugins with CocoaPods, so a host app with FlutterFire stays on Firebase 12 for now. |
+| CocoaPods, without FlutterFire (for example an add-to-app host app) | FirebaseMessaging 12.19.0 at most with `customer_io/fcm`, the last FirebaseMessaging pod | Nothing today. For Firebase 13, follow the steps below. |
 
 ## Check first: other pods that use Firebase's libraries
 
