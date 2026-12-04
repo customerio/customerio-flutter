@@ -124,7 +124,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
   end
   Podfile = Struct.new(:installation_options)
   Installer = Struct.new(:pod_targets, :pods_project, :pod_target_subprojects, :target_installation_results,
-                         :generated_pod_targets, :config, :sandbox, :podfile, :clean_install, :aggregate_targets)
+                         :generated_pod_targets, :config, :sandbox, :podfile, :clean_install)
   # A Podfile target block: the app's own Xcode targets it integrates, and every pod they get.
   AggregateTarget = Struct.new(:user_targets, :pod_targets)
 
@@ -171,11 +171,11 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
 
   # The plugin pod comes from `<app>/ios/.symlinks/plugins/customer_io/ios`, as Flutter's podhelper links it.
   def installer(pod_targets, pods_project, subprojects: [], results: nil, generated: nil, plugin_dir: nil,
-                skip_generation: false, incremental: false, aggregates: [])
+                skip_generation: false, incremental: false)
     plugin_dir ||= File.join(@ios, '.symlinks', 'plugins', 'customer_io', 'ios')
     Installer.new(pod_targets, pods_project, subprojects, results && InstallationResults.new(results), generated,
                   Config.new(@ios), Sandbox.new(File.join(@ios, 'Pods', 'Target Support Files'), plugin_dir),
-                  Podfile.new(Options.new(skip_generation, incremental)), nil, aggregates)
+                  Podfile.new(Options.new(skip_generation, incremental)))
   end
 
   # The project the last install generated, at Pods/<name>.xcodeproj: one static target per label, built into the
@@ -458,9 +458,16 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     target
   end
 
+  # The warnings `pod install` prints for these Podfile targets, from the plugin's post-install hook.
   def firebase_messaging_warnings(aggregates)
+    install = FakeInstaller.new([])
+    install.define_singleton_method(:aggregate_targets) { aggregates }
+    install.define_singleton_method(:pods_project) { nil }
+    install.define_singleton_method(:pod_target_subprojects) { [] }
+    install.define_singleton_method(:target_installation_results) { nil }
+    install.singleton_class.prepend(CustomerIOFlutter::SwiftPackages::InstallerHook)
     Pod::UI.warnings.clear
-    CustomerIOFlutter::SwiftPackages.warn_about_duplicate_firebase_messaging(installer([], project, aggregates: aggregates))
+    install.send(:run_podfile_post_install_hooks)
     Pod::UI.warnings.map(&:to_s)
   end
 
@@ -743,21 +750,6 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     install.singleton_class.prepend(CustomerIOFlutter::SwiftPackages::InstallerHook)
     install.send(:run_podfile_post_install_hooks)
     assert_equal BASE_PRODUCTS.size, target.package_product_dependencies.size
-  end
-
-  def test_pod_install_warns_about_firebase_messaging_from_both
-    install = FakeInstaller.new([])
-    plugin = pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm])
-    firebase = pod_target('FirebaseMessaging', %w[FirebaseMessaging], pod_name: 'FirebaseMessaging')
-    runner = AggregateTarget.new([app_target('Runner', %w[FirebaseMessaging])], [plugin, firebase])
-    install.define_singleton_method(:aggregate_targets) { [runner] }
-    install.define_singleton_method(:pods_project) { nil }
-    install.define_singleton_method(:pod_target_subprojects) { [] }
-    install.define_singleton_method(:target_installation_results) { nil }
-    install.singleton_class.prepend(CustomerIOFlutter::SwiftPackages::InstallerHook)
-    Pod::UI.warnings.clear
-    install.send(:run_podfile_post_install_hooks)
-    assert_includes Pod::UI.warnings.map(&:to_s).join, 'Runner gets FirebaseMessaging twice'
   end
 
   # Swaps Pod::Installer for a class recording CocoaPods' steps, so the plugins' hooks go onto it through their own

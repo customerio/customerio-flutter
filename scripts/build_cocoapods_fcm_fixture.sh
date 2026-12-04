@@ -28,13 +28,12 @@ subspec=$([ "$setup" = firebase-package ] && echo fcm-core || echo fcm)
 export BUNDLE_GEMFILE="$repository_root/apps/flutter_sample_cocoapods/Gemfile"
 
 rm -rf "$fixture_dir"
-flutter create --org io.customer.ci --project-name cio_fcm_fixture --platforms ios "$fixture_dir"
+flutter create --no-pub --org io.customer.ci --project-name cio_fcm_fixture --platforms ios "$fixture_dir"
 cd "$fixture_dir"
-flutter pub add "customer_io:{path: $repository_root}"
 perl -0pi -e 's/^flutter:\n/flutter:\n  config:\n    enable-swift-package-manager: false\n/m or die "no flutter section\n"' pubspec.yaml
-flutter pub get
+flutter pub add "customer_io:{path: $repository_root}"
 
-# The Podfile `flutter pub get` wrote, with the plugin's subspec and the deployment-target helper the README asks for.
+# The Podfile `flutter pub add` wrote, with the plugin's subspec and the deployment-target helper the README asks for.
 perl -0pi -e "
   s/^# platform :ios, '13.0'/platform :ios, '15.0'/m or die 'no platform line';
   s/^(  use_frameworks!\n)/\$1  pod 'customer_io\/$subspec', :path => '.symlinks\/plugins\/customer_io\/ios'\n/m or die 'no use_frameworks!';
@@ -42,6 +41,7 @@ perl -0pi -e "
   s/^(    flutter_additional_ios_build_settings\(target\)\n  end\n)/\$1  CustomerIO::CocoaPodsDeploymentTarget.normalize!(installer, minimum_ios_version: '15.0')\n/m or die 'no build settings loop';
 " ios/Podfile
 
+# The AppDelegate the guide keeps, so the FCM calls compile and link against each setup.
 cat > ios/Runner/AppDelegate.swift <<'SWIFT'
 import CioFirebaseWrapper
 import CioMessagingPushFCM
@@ -59,7 +59,6 @@ class AppDelegateWithCioIntegration: CioAppDelegateWrapper<AppDelegate> {}
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     FirebaseApp.configure()
-    // Stops the app when CioFirebaseWrapper can't find FirebaseMessaging.
     MessagingPushFCM.initialize(withConfig: MessagingPushConfigBuilder().build())
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -74,42 +73,37 @@ SWIFT
 # drops package traits when it rewrites a project, so the package goes in afterwards, as the guide's steps do.
 (cd ios && bundle exec pod install)
 
-cp "$repository_root/apps/flutter_sample_cocoapods/ios/Runner/GoogleService-Info.plist" ios/Runner/
-bundle exec ruby - "$setup" <<'RUBY'
+if [ "$setup" = firebase-package ]; then
+  bundle exec ruby - <<'RUBY'
 require 'xcodeproj'
 
-setup = ARGV.fetch(0)
 path = 'ios/Runner.xcodeproj'
 project = Xcodeproj::Project.open(path)
 runner = project.targets.find { |t| t.name == 'Runner' }
-runner.add_resources([project.main_group.find_subpath('Runner').new_file('GoogleService-Info.plist')])
-if setup == 'firebase-package'
-  package = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
-  package.repositoryURL = 'https://github.com/firebase/firebase-ios-sdk.git'
-  package.requirement = { 'kind' => 'upToNextMajorVersion', 'minimumVersion' => '13.0.0' }
-  project.root_object.package_references << package
-  product = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
-  product.package = package
-  product.product_name = 'FirebaseMessaging'
-  runner.package_product_dependencies << product
-  runner.frameworks_build_phase.add_file_reference(nil).product_ref = product
-end
+package = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
+package.repositoryURL = 'https://github.com/firebase/firebase-ios-sdk.git'
+package.requirement = { 'kind' => 'upToNextMajorVersion', 'minimumVersion' => '13.0.0' }
+project.root_object.package_references << package
+product = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+product.package = package
+product.product_name = 'FirebaseMessaging'
+runner.package_product_dependencies << product
+runner.frameworks_build_phase.add_file_reference(nil).product_ref = product
 project.save
 
-if setup == 'firebase-package'
-  # Firestore off, as Xcode writes it from Package Dependencies > Traits.
-  pbxproj = File.join(path, 'project.pbxproj')
-  text = File.read(pbxproj)
-  text.sub!(/(repositoryURL = "https:\/\/github\.com\/firebase\/firebase-ios-sdk\.git";\n)/) { "#{$1}\t\t\ttraits = (\n\t\t\t);\n" } ||
-    abort('no firebase-ios-sdk reference')
-  File.write(pbxproj, text)
-end
+# Firestore off, as Xcode writes it from Package Dependencies > Traits.
+pbxproj = File.join(path, 'project.pbxproj')
+text = File.read(pbxproj)
+text.sub!(/(repositoryURL = "https:\/\/github\.com\/firebase\/firebase-ios-sdk\.git";\n)/) { "#{$1}\t\t\ttraits = (\n\t\t\t);\n" } ||
+  abort('no firebase-ios-sdk reference')
+File.write(pbxproj, text)
 RUBY
+fi
 
-# The install customers run after adding the package. It must not warn about FirebaseMessaging coming twice, and it must
-# leave the traits alone.
+# The install customers run after adding the package. It must not warn about FirebaseMessaging coming twice (CocoaPods
+# prints warnings on stderr), and it must leave the traits alone.
 install_log="$(mktemp)"
-(cd ios && bundle exec pod install | tee "$install_log")
+(cd ios && bundle exec pod install 2>&1 | tee "$install_log")
 if grep -q 'gets FirebaseMessaging twice' "$install_log"; then
   echo "❌ pod install warned about FirebaseMessaging coming twice" >&2
   exit 1

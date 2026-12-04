@@ -9,8 +9,8 @@ to your app, so you can use Firebase 13.
 
 | Your setup | Firebase you get | What to do |
 | --- | --- | --- |
-| Swift Package Manager on (the default), with FlutterFire's `firebase_messaging` | What FlutterFire's Swift package pins: Firebase 13 from `firebase_core` 5.0.0, Firebase 12 before | Nothing in the plugin. The plugin's `Package.swift` links FCM without Firebase, so upgrading FlutterFire upgrades Firebase. |
-| CocoaPods, with FlutterFire's `firebase_messaging` | Firebase 12: FlutterFire's pods stay on 12 too | Use `customer_io/fcm-core` (or keep `customer_io/fcm`; both use FlutterFire's FirebaseMessaging pod). For Firebase 13, turn on Swift Package Manager for the app. |
+| Swift Package Manager on (the default), with FlutterFire's `firebase_messaging` | What your FlutterFire version pins: Firebase 13 from `firebase_core` 5.0.0, an older Firebase before that | Nothing in the plugin. The plugin's `Package.swift` links FCM without Firebase, so upgrading FlutterFire upgrades Firebase. For Firebase 13, use `firebase_core` 5.0.0 and `firebase_messaging` 17.0.0 or later. |
+| CocoaPods, with FlutterFire's `firebase_messaging` | What your FlutterFire version pins, Firebase 12 at most, since there are no newer pods | Use `customer_io/fcm-core` (or keep `customer_io/fcm`; both use FlutterFire's FirebaseMessaging pod). For Firebase 13, turn on Swift Package Manager for the app and upgrade to `firebase_core` 5.0.0 and `firebase_messaging` 17.0.0 or later. |
 | CocoaPods, without FlutterFire (for example an add-to-app host app) | Firebase 12 with `customer_io/fcm` | Follow the steps below to get Firebase 13. |
 
 ## Check first: other pods that use Firebase's libraries
@@ -19,7 +19,7 @@ to your app, so you can use Firebase 13.
 FirebaseInstallations, GoogleDataTransport, GoogleUtilities, nanopb and PromisesObjC. In `ios/Podfile.lock`, check
 whether any other pod depends on one of them, for example FlutterFire's `firebase_*` plugins, Google Sign-In (through
 AppCheckCore) or ML Kit. Firebase's Swift package brings its own copies of those libraries, so next to such a pod the
-app fails to build (`Redefinition of module 'FBLPromises'`) or links two copies. If your app has one, stay on pods for
+app can fail to build (`Redefinition of module 'FBLPromises'`) or link two copies. If your app has one, stay on pods for
 now: keep `customer_io/fcm`, or use `customer_io/fcm-core` with FlutterFire's or your own Firebase pods.
 
 ## Move to Firebase's Swift package
@@ -58,9 +58,11 @@ Your `AppDelegate` code stays as it is: keep `import FirebaseCore`, `import Fire
 - When `pod install` rewrites your Xcode project (for example when it first integrates a new target), it drops the
   trait setting, and the next build downloads Firestore's dependencies again. If `git diff` shows the `traits` lines
   removed from `project.pbxproj`, turn the trait off again.
-- `pod install` warns when an app target gets FirebaseMessaging both from the Swift package and from a pod, and says
-  which change fixes it. `flutter build ios` shows `pod install`'s output only with `-v` or when it fails, so run
-  `pod install` in `ios/` yourself after changing the Podfile or the package.
+- `pod install` warns when an app target lists the package's FirebaseMessaging product and also gets the
+  FirebaseMessaging pod, and says which change fixes it. It doesn't see FirebaseMessaging that comes through another
+  Swift package (one of your own that depends on firebase-ios-sdk, say), so check those yourself. `flutter build ios`
+  shows `pod install`'s output only with `-v` or when it fails, so run `pod install` in `ios/` yourself after changing
+  the Podfile or the package.
 
 ## Troubleshooting
 
