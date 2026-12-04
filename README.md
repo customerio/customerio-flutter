@@ -39,10 +39,14 @@ build and archive with the Flutter CLI from your app's root folder (see
 # FCM push on iOS
 
 With Swift Package Manager on, the plugin links FCM, and your app gets FirebaseMessaging from FlutterFire's
-`firebase_messaging`. With CocoaPods, add `pod 'customer_io/fcm-core', :path => '.symlinks/plugins/customer_io/ios'` to
-your app target, and get FirebaseMessaging from your app: Firebase's Swift package on the app target (Firebase 13), or
-FlutterFire's `firebase_messaging` pod. `customer_io/fcm` installs the FirebaseMessaging pod instead, which stays on
-Firebase 12 because Firebase no longer publishes pods. See [FCM on iOS with Firebase 13](doc/fcm-firebase-13.md).
+`firebase_messaging`, which brings Firebase 13 from `firebase_core` 5.0.0.
+
+With CocoaPods, apps on `pod 'customer_io/fcm'` need no change. It installs the FirebaseMessaging pod, which stays on
+12.19.0: that's Firebase's last pod, so it gets no further Firebase fixes. When you want Firebase 13, change it to
+`pod 'customer_io/fcm-core', :path => '.symlinks/plugins/customer_io/ios'` and add Firebase's Swift package to your app
+target. Apps with FlutterFire get Firebase 13 by turning on Swift Package Manager, with `firebase_core` 5.0.0 or later.
+[FCM on iOS with Firebase 13](doc/fcm-firebase-13.md) has the steps, starting with a check for pods that clash with
+Firebase's package.
 
 # Rich push
 

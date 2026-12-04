@@ -515,8 +515,7 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     error = assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer(targets, pods)) }
     assert_match(/CocoaPods releases: CioFirebaseWrapper, CustomerIOLiveActivitiesAttributes, CustomerIOLiveActivitiesTemplates\./,
                  error.message)
-    assert_includes error.message, %q(pod 'customer_io/fcm-core', :path => ".symlinks/plugins/customer_io/ios")
-    assert_includes error.message, 'doc/fcm-firebase-13.md'
+    assert_includes error.message, %q(pod 'customer_io/fcm', :path => ".symlinks/plugins/customer_io/ios")
     assert_includes error.message, %q(pod 'customer_io_richpush/fcm', :path => ".symlinks/plugins/customer_io/ios")
     assert_includes error.message, '"Up to Next Major Version" from 5.0.0'
     assert_includes error.message, 'LiveActivities_Attributes and LiveActivities_Templates'

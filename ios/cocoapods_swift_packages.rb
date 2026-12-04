@@ -330,11 +330,10 @@ module CustomerIOFlutter
             'For Location, LocationGeofence and LiveActivities, use the `location`, `geofence` and `liveactivities` ' \
             'subspecs.'
         else
-          "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm-core', :path => " \
-            "#{plugin_pod_path(installer)}` if the Podfile doesn't have it, and FirebaseMessaging from your app (Firebase's " \
-            "Swift package, or FlutterFire's firebase_messaging): #{FCM_GUIDE}. `customer_io/fcm` brings the " \
-            "FirebaseMessaging pod instead, as CioFirebaseWrapper's pod did, which stays on Firebase 12. For Location, " \
-            'LocationGeofence and LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.'
+          "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => " \
+            "#{plugin_pod_path(installer)}` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \
+            "brings FirebaseMessaging, as CioFirebaseWrapper's pod did. For Location, LocationGeofence and " \
+            'LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.'
         end
       end
 
