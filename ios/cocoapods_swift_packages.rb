@@ -21,7 +21,8 @@ module CustomerIOFlutter
   # - before CocoaPods validates its targets, it refuses installs this plugin can't serve: customerio-ios's CocoaPods
   #   pods, and the customer_io pod while Flutter already builds the plugin with Swift Package Manager;
   # - after the Podfile's post_install and before CocoaPods writes the projects, it adds the customerio-ios package and
-  #   its products to each registered pod's Xcode target.
+  #   its products to each registered pod's Xcode target, and warns about app targets that get FirebaseMessaging from
+  #   both Firebase's Swift package and a pod.
   #
   # Adapted from customerio-reactnative's ios/cocoapods_swift_packages.rb, without its React Native parts.
   module SwiftPackages
@@ -37,6 +38,8 @@ module CustomerIOFlutter
     # Where Flutter's podhelper links the plugin in an app; an add-to-app host links it from the module's .ios folder.
     POD_PATH = '.symlinks/plugins/customer_io/ios'
     MIGRATION_GUIDE = 'https://github.com/customerio/customerio-flutter/blob/main/doc/migrate-5-to-6.md'
+    FCM_GUIDE = 'https://github.com/customerio/customerio-flutter/blob/main/doc/fcm-firebase-13.md'
+    FIREBASE_MESSAGING = 'FirebaseMessaging'
     ISSUES = 'https://github.com/customerio/customerio-flutter/issues'
     # The CocoaPods installer steps the hook runs in, and the CocoaPods versions this plugin is tested with (the
     # samples' Gemfiles and local installs).
@@ -175,6 +178,31 @@ module CustomerIOFlutter
         end
       end
 
+      # An app target that links FirebaseMessaging from the firebase-ios-sdk Swift package and also gets the
+      # FirebaseMessaging pod has two copies of Firebase. That's the likeliest slip while moving to the package: the
+      # package added in Xcode with `customer_io/fcm` still in the Podfile. Checked per Podfile target, since each app
+      # target gets its own pods.
+      def warn_about_duplicate_firebase_messaging(installer)
+        installer.aggregate_targets.each do |aggregate|
+          next unless aggregate.pod_targets.any? { |t| t.pod_name == FIREBASE_MESSAGING }
+
+          fcm = aggregate.pod_targets.any? { |t| t.pod_name == PLUGIN_POD && t.specs.any? { |s| s.name == "#{PLUGIN_POD}/fcm" } }
+          aggregate.user_targets.select { |t| links_firebase_messaging_package?(t) }.each do |target|
+            fix =
+              if fcm
+                'the FirebaseMessaging pod that `customer_io/fcm` installs. In ios/Podfile, change `customer_io/fcm` ' \
+                  'to `customer_io/fcm-core`, then run `pod install` again. If another pod (such as FlutterFire\'s ' \
+                  "firebase_messaging) still installs FirebaseMessaging, remove the firebase-ios-sdk package from #{target.name} instead."
+              else
+                'the FirebaseMessaging pod, which your Podfile or one of its pods (such as FlutterFire\'s firebase_messaging) ' \
+                  "installs. Keep one: remove the firebase-ios-sdk package from #{target.name} in Xcode, or stop installing the pod."
+              end
+            Pod::UI.warn("customer_io: #{target.name} gets FirebaseMessaging twice, from the firebase-ios-sdk Swift " \
+                         "package and from #{fix} Guide: #{FCM_GUIDE}")
+          end
+        end
+      end
+
       # Per pod target: two app targets naming different subspecs get separate variants of the pod.
       def products_for(pod_target, registration)
         subspecs = pod_target.specs.map { |spec| spec.name.split('/', 2)[1] }.compact.uniq
@@ -302,10 +330,11 @@ module CustomerIOFlutter
             'For Location, LocationGeofence and LiveActivities, use the `location`, `geofence` and `liveactivities` ' \
             'subspecs.'
         else
-          "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm', :path => " \
-            "#{plugin_pod_path(installer)}` if the Podfile doesn't have it: it links MessagingPushFCM and CioFirebaseWrapper and " \
-            "brings FirebaseMessaging, as CioFirebaseWrapper's pod did. For Location, LocationGeofence and " \
-            'LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.'
+          "The customer_io pod links customerio-ios itself. For FCM push, add `pod 'customer_io/fcm-core', :path => " \
+            "#{plugin_pod_path(installer)}` if the Podfile doesn't have it, and FirebaseMessaging from your app (Firebase's " \
+            "Swift package, or FlutterFire's firebase_messaging): #{FCM_GUIDE}. `customer_io/fcm` brings the " \
+            "FirebaseMessaging pod instead, as CioFirebaseWrapper's pod did, which stays on Firebase 12. For Location, " \
+            'LocationGeofence and LiveActivities, use its `location`, `geofence` and `liveactivities` subspecs.'
         end
       end
 
@@ -354,6 +383,12 @@ module CustomerIOFlutter
           !registrations.key?(pod_target.pod_name) &&
             pod_target.recursive_dependent_targets.any? { |t| registrations.key?(t.pod_name) }
         end
+      end
+
+      # Xcode builds and links a target's package product dependencies (aggregate targets have none).
+      def links_firebase_messaging_package?(target)
+        target.respond_to?(:package_product_dependencies) &&
+          target.package_product_dependencies.any? { |d| d.product_name == FIREBASE_MESSAGING }
       end
 
       def widget_minimum_version
@@ -449,6 +484,7 @@ module CustomerIOFlutter
       def run_podfile_post_install_hooks
         super
         CustomerIOFlutter::SwiftPackages.apply!(self)
+        CustomerIOFlutter::SwiftPackages.warn_about_duplicate_firebase_messaging(self)
       end
     end
   end

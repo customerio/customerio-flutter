@@ -124,7 +124,9 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
   end
   Podfile = Struct.new(:installation_options)
   Installer = Struct.new(:pod_targets, :pods_project, :pod_target_subprojects, :target_installation_results,
-                         :generated_pod_targets, :config, :sandbox, :podfile, :clean_install)
+                         :generated_pod_targets, :config, :sandbox, :podfile, :clean_install, :aggregate_targets)
+  # A Podfile target block: the app's own Xcode targets it integrates, and every pod they get.
+  AggregateTarget = Struct.new(:user_targets, :pod_targets)
 
   PLUGIN = {
     version: '5.3.2',
@@ -169,11 +171,11 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
 
   # The plugin pod comes from `<app>/ios/.symlinks/plugins/customer_io/ios`, as Flutter's podhelper links it.
   def installer(pod_targets, pods_project, subprojects: [], results: nil, generated: nil, plugin_dir: nil,
-                skip_generation: false, incremental: false)
+                skip_generation: false, incremental: false, aggregates: [])
     plugin_dir ||= File.join(@ios, '.symlinks', 'plugins', 'customer_io', 'ios')
     Installer.new(pod_targets, pods_project, subprojects, results && InstallationResults.new(results), generated,
                   Config.new(@ios), Sandbox.new(File.join(@ios, 'Pods', 'Target Support Files'), plugin_dir),
-                  Podfile.new(Options.new(skip_generation, incremental)))
+                  Podfile.new(Options.new(skip_generation, incremental)), nil, aggregates)
   end
 
   # The project the last install generated, at Pods/<name>.xcodeproj: one static target per label, built into the
@@ -437,6 +439,62 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     assert_equal %w[MessagingPushFCM], packages(extension)[URL]
   end
 
+  # FirebaseMessaging from both the Swift package and a pod
+
+  # A target in the app's own project. Each firebase-ios-sdk product is linked the way Xcode adds one: a product
+  # dependency of the target, and a build file in its Frameworks phase.
+  def app_target(name, firebase_products = [])
+    app = @app_project ||= Xcodeproj::Project.new(File.join(@ios, 'Runner.xcodeproj'))
+    target = app.new_target(:application, name, :ios, '15.0')
+    package = app.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
+    package.repositoryURL = 'https://github.com/firebase/firebase-ios-sdk'
+    firebase_products.each do |product|
+      dependency = app.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+      dependency.package = package
+      dependency.product_name = product
+      target.package_product_dependencies << dependency
+      target.frameworks_build_phase.add_file_reference(nil).product_ref = dependency
+    end
+    target
+  end
+
+  def firebase_messaging_warnings(aggregates)
+    Pod::UI.warnings.clear
+    CustomerIOFlutter::SwiftPackages.warn_about_duplicate_firebase_messaging(installer([], project, aggregates: aggregates))
+    Pod::UI.warnings.map(&:to_s)
+  end
+
+  def test_warns_when_fcm_brings_the_firebase_messaging_pod_to_a_target_with_the_swift_package
+    plugin = pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm])
+    firebase = pod_target('FirebaseMessaging', %w[FirebaseMessaging], pod_name: 'FirebaseMessaging')
+    warnings = firebase_messaging_warnings([AggregateTarget.new([app_target('Runner', %w[FirebaseMessaging])], [plugin, firebase])])
+    assert_equal 1, warnings.size
+    assert_includes warnings.first, 'Runner gets FirebaseMessaging twice'
+    assert_includes warnings.first, 'change `customer_io/fcm` to `customer_io/fcm-core`'
+    assert_includes warnings.first, 'doc/fcm-firebase-13.md'
+  end
+
+  # With `customer_io/fcm-core`, the pod comes from somewhere else, such as FlutterFire's firebase_messaging.
+  def test_warns_when_another_pod_brings_the_firebase_messaging_pod_to_a_target_with_the_swift_package
+    plugin = pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm-core])
+    firebase = pod_target('FirebaseMessaging', %w[FirebaseMessaging], pod_name: 'FirebaseMessaging')
+    warnings = firebase_messaging_warnings([AggregateTarget.new([app_target('Runner', %w[FirebaseMessaging])], [plugin, firebase])])
+    assert_equal 1, warnings.size
+    assert_includes warnings.first, 'Runner gets FirebaseMessaging twice'
+    assert_includes warnings.first, 'remove the firebase-ios-sdk package from Runner'
+    refute_includes warnings.first, 'customer_io/fcm'
+  end
+
+  # Each app target gets its own pods: FirebaseMessaging in one doesn't clash with the package in another.
+  def test_stays_quiet_when_the_swift_package_and_the_firebase_messaging_pod_are_in_different_targets
+    firebase = pod_target('FirebaseMessaging', %w[FirebaseMessaging], pod_name: 'FirebaseMessaging')
+    with_package = AggregateTarget.new([app_target('Runner', %w[FirebaseMessaging])],
+                                       [pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm-core])])
+    with_pod = AggregateTarget.new([app_target('Other')],
+                                   [pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm]), firebase])
+    assert_empty firebase_messaging_warnings([with_package, with_pod])
+  end
+
   # Refusals
 
   def test_refuses_customerio_ios_trunk_pods_and_says_what_replaces_them
@@ -450,7 +508,8 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     error = assert_raises(Pod::Informative) { CustomerIOFlutter::SwiftPackages.refuse_unsupported_pods!(installer(targets, pods)) }
     assert_match(/CocoaPods releases: CioFirebaseWrapper, CustomerIOLiveActivitiesAttributes, CustomerIOLiveActivitiesTemplates\./,
                  error.message)
-    assert_includes error.message, %q(pod 'customer_io/fcm', :path => ".symlinks/plugins/customer_io/ios")
+    assert_includes error.message, %q(pod 'customer_io/fcm-core', :path => ".symlinks/plugins/customer_io/ios")
+    assert_includes error.message, 'doc/fcm-firebase-13.md'
     assert_includes error.message, %q(pod 'customer_io_richpush/fcm', :path => ".symlinks/plugins/customer_io/ios")
     assert_includes error.message, '"Up to Next Major Version" from 5.0.0'
     assert_includes error.message, 'LiveActivities_Attributes and LiveActivities_Templates'
@@ -686,6 +745,21 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     assert_equal BASE_PRODUCTS.size, target.package_product_dependencies.size
   end
 
+  def test_pod_install_warns_about_firebase_messaging_from_both
+    install = FakeInstaller.new([])
+    plugin = pod_target('customer_io', %w[customer_io customer_io/nopush customer_io/fcm])
+    firebase = pod_target('FirebaseMessaging', %w[FirebaseMessaging], pod_name: 'FirebaseMessaging')
+    runner = AggregateTarget.new([app_target('Runner', %w[FirebaseMessaging])], [plugin, firebase])
+    install.define_singleton_method(:aggregate_targets) { [runner] }
+    install.define_singleton_method(:pods_project) { nil }
+    install.define_singleton_method(:pod_target_subprojects) { [] }
+    install.define_singleton_method(:target_installation_results) { nil }
+    install.singleton_class.prepend(CustomerIOFlutter::SwiftPackages::InstallerHook)
+    Pod::UI.warnings.clear
+    install.send(:run_podfile_post_install_hooks)
+    assert_includes Pod::UI.warnings.map(&:to_s).join, 'Runner gets FirebaseMessaging twice'
+  end
+
   # Swaps Pod::Installer for a class recording CocoaPods' steps, so the plugins' hooks go onto it through their own
   # registration code. Without hook_steps it lacks the two private steps the hook runs in.
   def with_pod_installer(hook_steps: true)
@@ -735,8 +809,10 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
       flutter.stub(:refuse_unsupported_pods!, ->(i) { i.calls << :flutter_validate }) do
         flutter.stub(:regenerate_if_flattening_changed!, nil) do
           flutter.stub(:apply!, ->(i) { i.calls << :flutter_post_install }) do
-            install.send(:validate_targets)
-            install.send(:run_podfile_post_install_hooks)
+            flutter.stub(:warn_about_duplicate_firebase_messaging, nil) do
+              install.send(:validate_targets)
+              install.send(:run_podfile_post_install_hooks)
+            end
           end
         end
       end
