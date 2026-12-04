@@ -36,7 +36,8 @@ target 'Runner' do
   
   # The plugin's subspecs choose the optional native modules. The plugin gets customerio-ios from its Swift package
   # (pinned to native_sdk_version in the plugin's pubspec.yaml) during `pod install`; no Customer.io pod is installed.
-  pod 'customer_io/fcm', :path => '.symlinks/plugins/customer_io/ios'
+  # FCM with FirebaseMessaging from the app: here FlutterFire's firebase_messaging pod (doc/fcm-firebase-13.md).
+  pod 'customer_io/fcm-core', :path => '.symlinks/plugins/customer_io/ios'
   pod 'customer_io/location', :path => '.symlinks/plugins/customer_io/ios'
   pod 'customer_io/geofence', :path => '.symlinks/plugins/customer_io/ios' # includes location
   pod 'customer_io/liveactivities', :path => '.symlinks/plugins/customer_io/ios'

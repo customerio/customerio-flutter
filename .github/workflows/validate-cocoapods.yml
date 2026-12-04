@@ -11,6 +11,7 @@ on:
       - 'scripts/test_cocoapods_deployment_target.rb'
       - 'scripts/test_cocoapods_swift_packages.rb'
       - 'scripts/check_cocoapods_swift_package_install.rb'
+      - 'scripts/build_cocoapods_fcm_fixture.sh'
       - 'scripts/audit_cocoapods_deployment_targets.rb'
       - 'apps/scripts/update_sample_app_sdk_version.dart'
       - 'apps/flutter_sample_spm/.flutter-version'

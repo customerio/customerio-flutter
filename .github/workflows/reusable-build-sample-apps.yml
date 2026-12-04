@@ -525,9 +525,14 @@ jobs:
         id: ios_build_verify
         run: flutter build ios --no-codesign
 
-      - name: Build iOS app for the simulator (pinned Flutter)
+      # The CocoaPods sample gets FirebaseMessaging from FlutterFire's pods. Fresh apps build the other two CocoaPods FCM
+      # setups for the simulator: `customer_io/fcm-core` with Firebase's Swift package, and `customer_io/fcm`.
+      - name: Build the CocoaPods FCM fixtures for the simulator (pinned Flutter)
         if: ${{ inputs.ios_flutter_version_source == 'pinned' }}
-        run: flutter build ios --simulator --debug
+        working-directory: ${{ github.workspace }}
+        run: |
+          ./scripts/build_cocoapods_fcm_fixture.sh "$RUNNER_TEMP/fcm-firebase-package" firebase-package
+          ./scripts/build_cocoapods_fcm_fixture.sh "$RUNNER_TEMP/fcm-pod" fcm
 
       - name: Determine SDK Version
         shell: bash
