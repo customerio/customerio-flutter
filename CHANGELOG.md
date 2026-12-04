@@ -1,3 +1,9 @@
+## [6.1.0](https://github.com/customerio/customerio-flutter/compare/6.0.6...6.1.0) (2026-12-04)
+
+### Features
+
+* Firebase 13 for CocoaPods FCM apps through customer_io/fcm-core and Firebase's Swift package ([#464](https://github.com/customerio/customerio-flutter/issues/464)) ([2ab8223](https://github.com/customerio/customerio-flutter/commit/2ab82230aa7ab07842d507ee2b65faec198148d0))
+
 ## [6.0.6](https://github.com/customerio/customerio-flutter/compare/6.0.5...6.0.6) (2026-12-04)
 
 ### Bug Fixes
