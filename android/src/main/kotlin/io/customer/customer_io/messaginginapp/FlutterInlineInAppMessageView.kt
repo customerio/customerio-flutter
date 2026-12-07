@@ -23,11 +23,7 @@ class FlutterInlineInAppMessageView @JvmOverloads constructor(
 ) : WrapperInlineView<FlutterInAppPlatformDelegate>(
     context, attrs, defStyleAttr, defStyleRes
 ), InlineMessageActionListener {
-    
-    companion object {
-        private const val TAG = "FlutterInlineInAppMessageView"
-    }
-    
+
     override val platformDelegate = FlutterInAppPlatformDelegate(view = this, methodChannel = methodChannel)
 
     init {

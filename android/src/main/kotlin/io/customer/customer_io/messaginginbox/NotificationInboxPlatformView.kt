@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 internal class NotificationInboxPlatformView(
     context: Context,
     id: Int,
-    @Suppress("UNUSED_PARAMETER") creationParams: Map<String, Any?>?,
     messenger: BinaryMessenger,
     private val component: InboxComponent,
 ) : PlatformView {

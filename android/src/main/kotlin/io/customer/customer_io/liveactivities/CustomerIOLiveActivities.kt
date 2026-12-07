@@ -31,8 +31,9 @@ import io.flutter.plugin.common.MethodChannel
 // [setLiveNotificationCallback]; the constructor stays internal (the plugin owns instantiation).
 class CustomerIOLiveActivities internal constructor(
     pluginBinding: FlutterPlugin.FlutterPluginBinding,
-) : NativeModuleBridge, MethodChannel.MethodCallHandler {
-    override val moduleName: String = "LiveActivities"
+) : NativeModuleBridge {
+    // Nothing in the plugin reads this, but the class is public, so apps may.
+    val moduleName: String = "LiveActivities"
     override val flutterCommunicationChannel: MethodChannel =
         MethodChannel(pluginBinding.binaryMessenger, "customer_io_live_activities")
     private val logger: Logger = SDKComponent.logger

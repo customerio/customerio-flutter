@@ -33,9 +33,6 @@ internal class NotificationInboxViewFactory(
     private val component: InboxComponent,
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
 
-    override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
-        @Suppress("UNCHECKED_CAST")
-        val creationParams = args as? Map<String, Any?>
-        return NotificationInboxPlatformView(context, viewId, creationParams, messenger, component)
-    }
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
+        NotificationInboxPlatformView(context, viewId, messenger, component)
 }

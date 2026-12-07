@@ -22,7 +22,6 @@ import io.customer.sdk.CustomerIOBuilder
 import io.customer.sdk.core.di.SDKComponent
 import io.customer.sdk.core.util.Logger
 import io.flutter.embedding.engine.plugins.FlutterPlugin
-import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -34,8 +33,7 @@ import java.lang.ref.WeakReference
  */
 internal class CustomerIOInAppMessaging(
     private val pluginBinding: FlutterPlugin.FlutterPluginBinding,
-) : NativeModuleBridge, MethodChannel.MethodCallHandler, ActivityAware {
-    override val moduleName: String = "InAppMessaging"
+) : NativeModuleBridge {
     override val flutterCommunicationChannel: MethodChannel =
         MethodChannel(pluginBinding.binaryMessenger, "customer_io_messaging_in_app")
     private val logger: Logger = SDKComponent.logger
