@@ -130,11 +130,6 @@ class _InlineInAppMessageViewState extends State<InlineInAppMessageView> {
   Timer? _offstageTimer;
 
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   void dispose() {
     _offstageTimer?.cancel();
     _methodChannel?.setMethodCallHandler(null);

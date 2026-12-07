@@ -9,5 +9,4 @@ class NativeMethods {
 class NativeMethodParams {
   static const String activityId = "activityId";
   static const String payload = "payload";
-  static const String url = "url";
 }

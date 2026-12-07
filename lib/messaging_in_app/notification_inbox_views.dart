@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
@@ -95,13 +93,6 @@ Widget _buildPlatformView({
   return const SizedBox.shrink();
 }
 
-Future<void> _safeSetHandler(
-  MethodChannel channel,
-  Future<dynamic> Function(MethodCall)? handler,
-) async {
-  channel.setMethodCallHandler(handler);
-}
-
 /// The Visual Notification Inbox bell. Tapping it opens the SDK's own inbox panel
 /// — the host builds no inbox UI.
 ///
@@ -139,10 +130,7 @@ class _NotificationInboxBellState extends State<NotificationInboxBell> {
 
   @override
   void dispose() {
-    final channel = _channel;
-    if (channel != null) {
-      _safeSetHandler(channel, null);
-    }
+    _channel?.setMethodCallHandler(null);
     super.dispose();
   }
 
@@ -191,10 +179,7 @@ class _NotificationInboxViewState extends State<NotificationInboxView> {
 
   @override
   void dispose() {
-    final channel = _channel;
-    if (channel != null) {
-      _safeSetHandler(channel, null);
-    }
+    _channel?.setMethodCallHandler(null);
     super.dispose();
   }
 
