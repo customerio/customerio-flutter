@@ -4,18 +4,14 @@ import 'dart:io';
 import 'dart:convert';
 
 /// Filters dart_apitool JSON output to show only classes and methods
-/// Usage: `dart run filter_api.dart <input_file> [output_format]`
+/// Usage: `dart run filter_api.dart <input_file>`
 void main(List<String> arguments) async {
   if (arguments.isEmpty) {
-    stderr.writeln(
-        'Usage: dart run filter_api.dart <input_file> [output_format]');
-    stderr
-        .writeln('Output formats: json, markdown, summary (default: summary)');
+    stderr.writeln('Usage: dart run filter_api.dart <input_file>');
     exit(1);
   }
 
   final inputFile = arguments[0];
-  final outputFormat = arguments.length > 1 ? arguments[1] : 'summary';
 
   if (!await File(inputFile).exists()) {
     stderr.writeln('Error: File $inputFile not found');
@@ -25,28 +21,16 @@ void main(List<String> arguments) async {
   final content = await File(inputFile).readAsString();
   final data = jsonDecode(content) as Map<String, dynamic>;
 
-  final filtered = filterAPI(data);
-  final classes = filtered['classes'] as List<dynamic>;
+  final classes = filterAPI(data);
   if (classes.isEmpty) {
     stderr.writeln('Error: extracted API contains no public classes');
     exit(1);
   }
 
-  switch (outputFormat.toLowerCase()) {
-    case 'json':
-      stdout.writeln(jsonEncode(filtered));
-      break;
-    case 'markdown':
-      stdout.writeln(generateMarkdown(filtered));
-      break;
-    case 'summary':
-    default:
-      stdout.writeln(generateSummary(filtered));
-      break;
-  }
+  stdout.writeln(generateSummary(classes));
 }
 
-Map<String, dynamic> filterAPI(Map<String, dynamic> data) {
+List<Map<String, dynamic>> filterAPI(Map<String, dynamic> data) {
   final packageApi = data['packageApi'] as Map<String, dynamic>;
   final interfaces = packageApi['interfaceDeclarations'] as List<dynamic>;
   final sortedInterfaces = List<dynamic>.from(interfaces)
@@ -68,11 +52,8 @@ Map<String, dynamic> filterAPI(Map<String, dynamic> data) {
     final cls = interface as Map<String, dynamic>;
 
     // Extract basic class info
-    final classInfo = {
+    final classInfo = <String, dynamic>{
       'name': cls['name'],
-      'isDeprecated': cls['isDeprecated'],
-      'superTypes': cls['superTypeNames'],
-      'file': _extractFileName(cls['relativePath']),
     };
 
     // Extract methods
@@ -110,7 +91,6 @@ Map<String, dynamic> filterAPI(Map<String, dynamic> data) {
         'name': fld['name'],
         'type': fld['typeName'],
         'isStatic': fld['isStatic'],
-        'isReadable': fld['isReadable'],
         'isWriteable': fld['isWriteable'],
       };
 
@@ -123,18 +103,7 @@ Map<String, dynamic> filterAPI(Map<String, dynamic> data) {
     filteredClasses.add(classInfo);
   }
 
-  return {
-    'packageName': packageApi['packageName'],
-    'packageVersion': packageApi['packageVersion'],
-    'classes': filteredClasses,
-    'summary': {
-      'totalClasses': filteredClasses.length,
-      'totalMethods': filteredClasses.fold<int>(
-          0, (sum, cls) => sum + (cls['methods'] as List).length),
-      'totalProperties': filteredClasses.fold<int>(
-          0, (sum, cls) => sum + (cls['properties'] as List).length),
-    }
-  };
+  return filteredClasses;
 }
 
 List<String> _extractParameters(List<dynamic> parameters) {
@@ -153,20 +122,12 @@ List<String> _extractParameters(List<dynamic> parameters) {
   }).toList();
 }
 
-String _extractFileName(String? relativePath) {
-  if (relativePath == null) return 'unknown';
-  final parts = relativePath.split('/');
-  return parts.last.replaceAll('package:customer_io/', '');
-}
-
-String generateSummary(Map<String, dynamic> filtered) {
+String generateSummary(List<Map<String, dynamic>> classes) {
   final buffer = StringBuffer();
-  final classes = filtered['classes'] as List<dynamic>;
 
   // filterAPI returns classes in a deterministic name and full-source-path
-  // order for every output format.
-  for (final cls in classes) {
-    final clsMap = cls as Map<String, dynamic>;
+  // order.
+  for (final clsMap in classes) {
     final methods = clsMap['methods'] as List<dynamic>;
     final properties = clsMap['properties'] as List<dynamic>;
 
@@ -270,82 +231,6 @@ String _formatMethodOriginal(
     }
     final asyncSuffix = isAsync ? ' async' : '';
     buffer.write('\n\t)$returnTypeSuffix$asyncSuffix;');
-  }
-
-  return buffer.toString();
-}
-
-String generateMarkdown(Map<String, dynamic> filtered) {
-  final buffer = StringBuffer();
-  final summary = filtered['summary'] as Map<String, dynamic>;
-
-  buffer.writeln('# ${filtered['packageName']} v${filtered['packageVersion']}');
-  buffer.writeln('');
-  buffer.writeln('## Summary');
-  buffer.writeln('- **Classes:** ${summary['totalClasses']}');
-  buffer.writeln('- **Methods:** ${summary['totalMethods']}');
-  buffer.writeln('- **Properties:** ${summary['totalProperties']}');
-  buffer.writeln('');
-
-  final classes = filtered['classes'] as List<dynamic>;
-
-  buffer.writeln('## Classes');
-  buffer.writeln('');
-
-  for (final cls in classes) {
-    final clsMap = cls as Map<String, dynamic>;
-    final methods = clsMap['methods'] as List<dynamic>;
-    final properties = clsMap['properties'] as List<dynamic>;
-
-    buffer.writeln('### `${clsMap['name']}`');
-    buffer.writeln('**File:** `${clsMap['file']}`');
-
-    if ((clsMap['superTypes'] as List).isNotEmpty) {
-      final supers =
-          (clsMap['superTypes'] as List).where((s) => s != 'Object').toList();
-      if (supers.isNotEmpty) {
-        buffer.writeln('**Extends:** `${supers.join(', ')}`');
-      }
-    }
-    buffer.writeln('');
-
-    // Constructors
-    final constructors =
-        methods.where((m) => m['type'] == 'constructor').toList();
-    if (constructors.isNotEmpty) {
-      buffer.writeln('**Constructors:**');
-      for (final constructor in constructors) {
-        final params = (constructor['parameters'] as List<String>).join(', ');
-        buffer.writeln('- `${constructor['name']}($params)`');
-      }
-      buffer.writeln('');
-    }
-
-    // Methods
-    final nonConstructors =
-        methods.where((m) => m['type'] != 'constructor').toList();
-    if (nonConstructors.isNotEmpty) {
-      buffer.writeln('**Methods:**');
-      for (final method in nonConstructors) {
-        final params = (method['parameters'] as List<String>).join(', ');
-        final staticMark = method['isStatic'] == true ? 'static ' : '';
-        buffer.writeln(
-            '- `$staticMark${method['returnType']} ${method['name']}($params)`');
-      }
-      buffer.writeln('');
-    }
-
-    // Properties
-    if (properties.isNotEmpty) {
-      buffer.writeln('**Properties:**');
-      for (final property in properties) {
-        final staticMark = property['isStatic'] == true ? 'static ' : '';
-        final accessMark = property['isWriteable'] == true ? 'get/set' : 'get';
-        buffer.writeln(
-            '- `$staticMark${property['type']} ${property['name']}` ($accessMark)');
-      }
-      buffer.writeln('');
-    }
   }
 
   return buffer.toString();

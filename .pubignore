@@ -19,8 +19,6 @@ coverage/
 *.dSYM.zip
 *.ipa
 
-git filter-branch --tree-filter 'rm -f example/android/app/google-services.json' HEAD
-
 ## Dont keep podfile lock since we have fixed versions on pubspec.yaml
 ## https://stackoverflow.com/a/58400616/273119
 ios/Podfile.lock
@@ -82,7 +80,3 @@ apps/*
 # Agent memory files
 /AGENTS.md
 /CLAUDE.md
-
-# Exceptions to above rules.
-!/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
-Footer
