@@ -45,7 +45,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
             withId: "customer_io_notification_inbox_bell_view"
         )
         registrar.register(
-            NotificationInboxViewFactory(messenger: registrar.messenger()),
+            NotificationInboxViewFactory(),
             withId: "customer_io_notification_inbox_view"
         )
     }

@@ -3,26 +3,14 @@ import Foundation
 import UIKit
 
 /// Factory for the standalone Jist-rendered notification inbox message list
-/// (`NotificationInboxView`). Mirrors `InlineInAppMessageViewFactory`.
+/// (`NotificationInboxView`).
 class NotificationInboxViewFactory: NSObject, FlutterPlatformViewFactory {
-    private weak var messenger: FlutterBinaryMessenger?
-
-    init(messenger: FlutterBinaryMessenger) {
-        self.messenger = messenger
-        super.init()
-    }
-
     func create(
         withFrame frame: CGRect,
-        viewIdentifier viewId: Int64,
-        arguments args: Any?
+        viewIdentifier _: Int64,
+        arguments _: Any?
     ) -> FlutterPlatformView {
-        return NotificationInboxPlatformView(
-            frame: frame,
-            viewIdentifier: viewId,
-            arguments: args,
-            binaryMessenger: messenger
-        )
+        return NotificationInboxPlatformView(frame: frame)
     }
 
     func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
@@ -42,12 +30,11 @@ class NotificationInboxBellViewFactory: NSObject, FlutterPlatformViewFactory {
     func create(
         withFrame frame: CGRect,
         viewIdentifier viewId: Int64,
-        arguments args: Any?
+        arguments _: Any?
     ) -> FlutterPlatformView {
         return NotificationInboxBellPlatformView(
             frame: frame,
             viewIdentifier: viewId,
-            arguments: args,
             binaryMessenger: messenger
         )
     }

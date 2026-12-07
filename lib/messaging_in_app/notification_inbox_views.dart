@@ -20,12 +20,10 @@ class _InboxViewConstants {
       'customer_io_notification_inbox_bell_view';
   static const String listViewType = 'customer_io_notification_inbox_view';
 
-  // Per-view MethodChannel name prefixes — must match the native channel prefixes.
-  // The overlay has no channel: it owns panel presentation natively and reports nothing to Dart.
+  // Per-view MethodChannel name prefix — must match the native channel prefix. Only the bell has
+  // a channel, for its taps; the message list reports nothing to Dart.
   static const String bellChannelPrefix =
       'customer_io_notification_inbox_bell_view_';
-  static const String listChannelPrefix =
-      'customer_io_notification_inbox_view_';
 
   // Method names (native -> Dart).
   static const String onTap = 'onTap';
@@ -35,7 +33,7 @@ class _InboxViewConstants {
 /// zero-size box on unsupported platforms.
 Widget _buildPlatformView({
   required String viewType,
-  required ValueChanged<int> onPlatformViewCreated,
+  ValueChanged<int>? onPlatformViewCreated,
   bool claimsDragGestures = false,
 }) {
   // Flutter only forwards gestures a platform view wins in the gesture arena. Taps get through by
@@ -74,10 +72,13 @@ Widget _buildPlatformView({
           creationParamsCodec: const StandardMessageCodec(),
           onFocus: () => params.onFocusChanged(true),
         );
-        controller
-          ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
-          ..addOnPlatformViewCreatedListener(onPlatformViewCreated)
-          ..create();
+        controller.addOnPlatformViewCreatedListener(
+          params.onPlatformViewCreated,
+        );
+        if (onPlatformViewCreated != null) {
+          controller.addOnPlatformViewCreatedListener(onPlatformViewCreated);
+        }
+        controller.create();
         return controller;
       },
     );
@@ -175,25 +176,10 @@ class NotificationInboxView extends StatefulWidget {
 }
 
 class _NotificationInboxViewState extends State<NotificationInboxView> {
-  MethodChannel? _channel;
-
-  @override
-  void dispose() {
-    _channel?.setMethodCallHandler(null);
-    super.dispose();
-  }
-
-  void _onPlatformViewCreated(int id) {
-    // A per-view channel is created for parity with the other inbox views and to
-    // leave room for future native -> Dart callbacks; no methods are wired yet.
-    _channel = MethodChannel('${_InboxViewConstants.listChannelPrefix}$id');
-  }
-
   @override
   Widget build(BuildContext context) {
     return _buildPlatformView(
       viewType: _InboxViewConstants.listViewType,
-      onPlatformViewCreated: _onPlatformViewCreated,
       claimsDragGestures: true,
     );
   }

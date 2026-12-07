@@ -12,7 +12,6 @@ private enum InlineMessageConstants {
 
 private enum MethodNames {
     static let setElementId = "setElementId"
-    static let getElementId = "getElementId"
     static let cleanup = "cleanup"
     static let onAction = "onAction"
     static let onSizeChange = "onSizeChange"
@@ -90,11 +89,6 @@ class InlineInAppMessagePlatformView: NSObject, FlutterPlatformView {
                 setElementId(elementId)
             }
             
-        case MethodNames.getElementId:
-            call.nativeNoArgs(result: result) {
-                getElementId()
-            }
-            
         case MethodNames.cleanup:
             // dart view makes explicitly call cleanup when view goes away
             call.nativeNoArgs(result: result) {
@@ -108,10 +102,6 @@ class InlineInAppMessagePlatformView: NSObject, FlutterPlatformView {
     
     private func setElementId(_ elementId: String?) {
         contentView.elementId = elementId
-    }
-    
-    private func getElementId() -> String? {
-        return contentView.elementId
     }
     
     private func cleanup() {

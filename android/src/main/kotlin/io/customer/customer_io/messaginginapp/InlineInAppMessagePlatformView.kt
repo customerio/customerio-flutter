@@ -75,7 +75,6 @@ class InlineInAppMessagePlatformView(
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "setElementId" -> call.native(result, { it as? String }, ::setElementId)
-            "getElementId" -> call.native(result, { Unit }, { getElementId() })
             "cleanup" -> call.native(result, { Unit }, {  })
             else -> result.notImplemented()
         }
@@ -84,6 +83,4 @@ class InlineInAppMessagePlatformView(
     private fun setElementId(elementId: String?) {
         inlineView.elementId = elementId
     }
-
-    private fun getElementId(): String? = inlineView.elementId
 }
