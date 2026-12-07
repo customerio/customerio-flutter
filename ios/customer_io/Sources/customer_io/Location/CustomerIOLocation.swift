@@ -14,13 +14,8 @@ public class CustomerIOLocation: NSObject, FlutterPlugin {
     init(with registrar: FlutterPluginRegistrar) {
         super.init()
 
-        methodChannel = FlutterMethodChannel(name: "customer_io_location", binaryMessenger: registrar.messenger())
-
-        guard let methodChannel = methodChannel else {
-            print("customer_io_location methodChannel is nil")
-            return
-        }
-
+        let methodChannel = FlutterMethodChannel(name: "customer_io_location", binaryMessenger: registrar.messenger())
+        self.methodChannel = methodChannel
         registrar.addMethodCallDelegate(self, channel: methodChannel)
     }
 

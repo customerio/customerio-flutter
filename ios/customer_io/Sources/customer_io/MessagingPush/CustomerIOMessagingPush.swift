@@ -20,12 +20,8 @@ public class CustomerIOMessagingPush: NSObject, FlutterPlugin {
     init(with registrar: FlutterPluginRegistrar) {
         super.init()
 
-        methodChannel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
-        guard let methodChannel = methodChannel else {
-            print("\(channelName) methodChannel is nil")
-            return
-        }
-
+        let methodChannel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
+        self.methodChannel = methodChannel
         registrar.addMethodCallDelegate(self, channel: methodChannel)
         // Pushes that arrive during a background launch wait here until Dart registers its handler.
         methodChannel.resizeBuffer(10)

@@ -24,13 +24,8 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
     init(with registrar: FlutterPluginRegistrar) {
         super.init()
 
-        methodChannel = FlutterMethodChannel(name: "customer_io_messaging_in_app", binaryMessenger: registrar.messenger())
-
-        guard let methodChannel = methodChannel else {
-            print("customer_io_messaging_in_app methodChannel is nil")
-            return
-        }
-
+        let methodChannel = FlutterMethodChannel(name: "customer_io_messaging_in_app", binaryMessenger: registrar.messenger())
+        self.methodChannel = methodChannel
         registrar.addMethodCallDelegate(self, channel: methodChannel)
 
         // Register the platform view factory for inline in-app messages
@@ -73,7 +68,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
             setColorScheme(call: call, result: result)
 
         case "subscribeToInboxMessages":
-            subscribeToInboxMessages(call: call, result: result)
+            subscribeToInboxMessages(result: result)
 
         case "getInboxMessages":
             getInboxMessages(call: call, result: result)
@@ -213,7 +208,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
     /// This sets up a stream that emits the current messages immediately,
     /// then emits again whenever messages change.
     /// This method can be called multiple times safely and will only set up the stream once.
-    private func subscribeToInboxMessages(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    private func subscribeToInboxMessages(result: @escaping FlutterResult) {
         // Only set up once to avoid duplicate streams
         guard messagesStreamTask == nil else {
             result(true)

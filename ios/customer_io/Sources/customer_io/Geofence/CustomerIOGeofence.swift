@@ -6,20 +6,14 @@ import Foundation
 
 public class CustomerIOGeofence: NSObject, FlutterPlugin {
     private var methodChannel: FlutterMethodChannel?
-    private let logger: Logger = DIGraphShared.shared.logger
 
     public static func register(with _: FlutterPluginRegistrar) {}
 
     init(with registrar: FlutterPluginRegistrar) {
         super.init()
 
-        methodChannel = FlutterMethodChannel(name: "customer_io_geofence", binaryMessenger: registrar.messenger())
-
-        guard let methodChannel = methodChannel else {
-            print("customer_io_geofence methodChannel is nil")
-            return
-        }
-
+        let methodChannel = FlutterMethodChannel(name: "customer_io_geofence", binaryMessenger: registrar.messenger())
+        self.methodChannel = methodChannel
         registrar.addMethodCallDelegate(self, channel: methodChannel)
     }
 
