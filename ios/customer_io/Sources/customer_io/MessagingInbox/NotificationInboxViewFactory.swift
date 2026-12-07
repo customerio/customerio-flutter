@@ -12,10 +12,6 @@ class NotificationInboxViewFactory: NSObject, FlutterPlatformViewFactory {
     ) -> FlutterPlatformView {
         return NotificationInboxPlatformView(frame: frame)
     }
-
-    func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
-        return FlutterStandardMessageCodec.sharedInstance()
-    }
 }
 
 /// Factory for the standalone notification inbox bell `NotificationInboxBell`.
@@ -37,9 +33,5 @@ class NotificationInboxBellViewFactory: NSObject, FlutterPlatformViewFactory {
             viewIdentifier: viewId,
             binaryMessenger: messenger
         )
-    }
-
-    func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
-        return FlutterStandardMessageCodec.sharedInstance()
     }
 }

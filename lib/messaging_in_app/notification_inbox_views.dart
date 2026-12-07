@@ -68,8 +68,6 @@ Widget _buildPlatformView({
           id: params.id,
           viewType: viewType,
           layoutDirection: TextDirection.ltr,
-          creationParams: const <String, dynamic>{},
-          creationParamsCodec: const StandardMessageCodec(),
           onFocus: () => params.onFocusChanged(true),
         );
         controller.addOnPlatformViewCreatedListener(
@@ -85,8 +83,6 @@ Widget _buildPlatformView({
   } else if (defaultTargetPlatform == TargetPlatform.iOS) {
     return UiKitView(
       viewType: viewType,
-      creationParams: const <String, dynamic>{},
-      creationParamsCodec: const StandardMessageCodec(),
       onPlatformViewCreated: onPlatformViewCreated,
       gestureRecognizers: gestureRecognizers,
     );
