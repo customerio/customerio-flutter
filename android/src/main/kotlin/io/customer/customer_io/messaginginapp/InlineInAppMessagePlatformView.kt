@@ -1,8 +1,6 @@
 package io.customer.customer_io.messaginginapp
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import io.customer.customer_io.bridge.native
 import io.customer.sdk.core.util.Logger
@@ -31,12 +29,9 @@ class InlineInAppMessagePlatformView(
     // the same screen.
     private val methodChannel: MethodChannel = MethodChannel(messenger, "customer_io_inline_view_$id")
     private val inlineView: FlutterInlineInAppMessageView = FlutterInlineInAppMessageView(context, methodChannel = methodChannel)
-    private val mainHandler = Handler(Looper.getMainLooper())
     private val logger: Logger = SDKComponent.logger
     
     companion object {
-        private const val TAG = "InlineInAppMessagePlatformView"
-        
         // Parameter constants for consistency with iOS implementation
         private const val ELEMENT_ID = "elementId"
     }
@@ -75,7 +70,6 @@ class InlineInAppMessagePlatformView(
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "setElementId" -> call.native(result, { it as? String }, ::setElementId)
-            "getElementId" -> call.native(result, { Unit }, { getElementId() })
             "cleanup" -> call.native(result, { Unit }, {  })
             else -> result.notImplemented()
         }
@@ -84,6 +78,4 @@ class InlineInAppMessagePlatformView(
     private fun setElementId(elementId: String?) {
         inlineView.elementId = elementId
     }
-
-    private fun getElementId(): String? = inlineView.elementId
 }

@@ -46,24 +46,6 @@ extension AmiAppStringExtensions on String {
     }
   }
 
-  double? toDoubleOrNull() {
-    if (isNotEmpty) {
-      return double.tryParse(this);
-    } else {
-      return null;
-    }
-  }
-
-  bool? toBoolOrNull() {
-    if (equalsIgnoreCase('true')) {
-      return true;
-    } else if (equalsIgnoreCase('false')) {
-      return false;
-    } else {
-      return null;
-    }
-  }
-
   bool isEmptyOrValidUrl() {
     String url = trim();
     // Empty text is considered valid
@@ -97,13 +79,6 @@ extension AmiAppStringExtensions on String {
 
   bool isValidInt({int? min, int? max}) {
     int? value = trim().toIntOrNull();
-    return value != null &&
-        (min == null || value >= min) &&
-        (max == null || value <= max);
-  }
-
-  bool isValidDouble({double? min, double? max}) {
-    double? value = trim().toDoubleOrNull();
     return value != null &&
         (min == null || value >= min) &&
         (max == null || value <= max);

@@ -22,7 +22,6 @@ import io.customer.sdk.CustomerIOBuilder
 import io.customer.sdk.core.di.SDKComponent
 import io.customer.sdk.core.util.Logger
 import io.flutter.embedding.engine.plugins.FlutterPlugin
-import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -34,8 +33,7 @@ import java.lang.ref.WeakReference
  */
 internal class CustomerIOInAppMessaging(
     private val pluginBinding: FlutterPlugin.FlutterPluginBinding,
-) : NativeModuleBridge, MethodChannel.MethodCallHandler, ActivityAware {
-    override val moduleName: String = "InAppMessaging"
+) : NativeModuleBridge {
     override val flutterCommunicationChannel: MethodChannel =
         MethodChannel(pluginBinding.binaryMessenger, "customer_io_messaging_in_app")
     private val logger: Logger = SDKComponent.logger
@@ -65,7 +63,7 @@ internal class CustomerIOInAppMessaging(
     private fun requireInboxInstance(): NotificationInbox? {
         val inbox = inAppMessagingModule?.inbox()
         if (inbox == null) {
-            logger.error("Notification Inbox is not available. Ensure CustomerIO SDK is initialized.")
+            logger.error(INBOX_NOT_AVAILABLE_MESSAGE)
         }
         return inbox
     }
@@ -298,7 +296,7 @@ internal class CustomerIOInAppMessaging(
             }
 
             val inbox = requireInboxInstance() ?: run {
-                result.error("INBOX_NOT_AVAILABLE", "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.", null)
+                result.error("INBOX_NOT_AVAILABLE", INBOX_NOT_AVAILABLE_MESSAGE, null)
                 return
             }
 
@@ -329,7 +327,7 @@ internal class CustomerIOInAppMessaging(
 
     private fun getInboxMessages(call: MethodCall, result: MethodChannel.Result) {
         val inbox = requireInboxInstance() ?: run {
-            result.error("INBOX_NOT_AVAILABLE", "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.", null)
+            result.error("INBOX_NOT_AVAILABLE", INBOX_NOT_AVAILABLE_MESSAGE, null)
             return
         }
 
@@ -407,7 +405,7 @@ internal class CustomerIOInAppMessaging(
         action: (NotificationInbox, InboxMessage) -> Unit,
     ) {
         val inbox = requireInboxInstance()
-            ?: throw IllegalStateException("Notification Inbox is not available. Ensure CustomerIO SDK is initialized.")
+            ?: throw IllegalStateException(INBOX_NOT_AVAILABLE_MESSAGE)
         val inboxMessage = message?.let { InboxMessageFactory.fromMap(it) }
             ?: throw IllegalArgumentException("Invalid message data: $message")
         action(inbox, inboxMessage)
@@ -488,6 +486,9 @@ class CustomerIOInboxEventListener(private val invokeMethod: (String, Any?) -> U
         invokeMethod("inboxMessageDismissed", mapOf("message" to message.toMap()))
     }
 }
+
+private const val INBOX_NOT_AVAILABLE_MESSAGE =
+    "Notification Inbox is not available. Ensure CustomerIO SDK is initialized."
 
 /**
  * Process-wide record of the inbox forwarder currently installed on the SDK, or null when the SDK

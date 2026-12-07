@@ -5,9 +5,9 @@ import Foundation
 import SwiftUI
 import UIKit
 
-/// Shared channel / method-name constants for the inbox UI platform views.
+/// Channel constants for the inbox UI platform views. Only the bell has a channel, for its taps;
+/// the message list reports nothing to Dart.
 private enum InboxViewConstants {
-    static let viewChannelPrefix = "customer_io_notification_inbox_view_"
     static let bellChannelPrefix = "customer_io_notification_inbox_bell_view_"
 }
 
@@ -104,21 +104,8 @@ private func invokeDartMethod(_ channel: FlutterMethodChannel?, _ method: String
 /// higher floor.
 class NotificationInboxPlatformView: NSObject, FlutterPlatformView {
     private let _view: UIView
-    private var methodChannel: FlutterMethodChannel?
 
-    init(
-        frame: CGRect,
-        viewIdentifier viewId: Int64,
-        arguments _: Any?,
-        binaryMessenger messenger: FlutterBinaryMessenger?
-    ) {
-        if let messenger = messenger {
-            methodChannel = FlutterMethodChannel(
-                name: "\(InboxViewConstants.viewChannelPrefix)\(viewId)",
-                binaryMessenger: messenger
-            )
-        }
-
+    init(frame: CGRect) {
         _view = makeHostedContainer(frame: frame) {
             NotificationInboxView()
         }
@@ -128,10 +115,6 @@ class NotificationInboxPlatformView: NSObject, FlutterPlatformView {
 
     func view() -> UIView {
         return _view
-    }
-
-    deinit {
-        methodChannel?.setMethodCallHandler(nil)
     }
 }
 
@@ -155,7 +138,6 @@ class NotificationInboxBellPlatformView: NSObject, FlutterPlatformView {
     init(
         frame: CGRect,
         viewIdentifier viewId: Int64,
-        arguments _: Any?,
         binaryMessenger messenger: FlutterBinaryMessenger?
     ) {
         if let messenger = messenger {
@@ -190,9 +172,5 @@ class NotificationInboxBellPlatformView: NSObject, FlutterPlatformView {
 
     @objc private func handleObservedTap() {
         invokeDartMethod(methodChannel, InboxMethodNames.onTap, nil)
-    }
-
-    deinit {
-        methodChannel?.setMethodCallHandler(nil)
     }
 }

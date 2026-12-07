@@ -139,10 +139,7 @@ class CustomerIOMessagingInAppMethodChannel
       return [];
     }
 
-    return result
-        .map((item) => InboxMessage.fromMap(
-            (item as Map<Object?, Object?>).cast<String, dynamic>()))
-        .toList();
+    return result.map(_inboxMessageFrom).toList();
   }
 
   @override
@@ -227,10 +224,9 @@ class CustomerIOMessagingInAppMethodChannel
             .add(InAppEvent.fromMap(EventType.messageActionTaken, arguments));
         break;
       case "inboxMessagesChanged":
-        final messagesList = (arguments[NativeMethodParams.messages]
-                    as List<dynamic>?)
-                ?.map((item) => InboxMessage.fromMap(
-                    (item as Map<Object?, Object?>).cast<String, dynamic>()))
+        final messagesList =
+            (arguments[NativeMethodParams.messages] as List<dynamic>?)
+                ?.map(_inboxMessageFrom)
                 .toList() ??
             [];
         _inboxMessagesStreamController.add(messagesList);
@@ -238,7 +234,7 @@ class CustomerIOMessagingInAppMethodChannel
       case NativeMethods.inboxMessageActionTaken:
         _inboxEventStreamController.add(_InboxEvent(
           type: _InboxEventType.messageActionTaken,
-          message: _inboxMessageFromArgs(arguments),
+          message: _inboxMessageFrom(arguments[NativeMethodParams.message]),
           actionName: arguments[NativeMethodParams.actionName] as String?,
           actionValue: arguments['actionValue'] as String?,
         ));
@@ -246,33 +242,29 @@ class CustomerIOMessagingInAppMethodChannel
       case NativeMethods.inboxMessageShown:
         _inboxEventStreamController.add(_InboxEvent(
           type: _InboxEventType.messageShown,
-          message: _inboxMessageFromArgs(arguments),
+          message: _inboxMessageFrom(arguments[NativeMethodParams.message]),
         ));
         break;
       case NativeMethods.inboxMessageOpened:
         _inboxEventStreamController.add(_InboxEvent(
           type: _InboxEventType.messageOpened,
-          message: _inboxMessageFromArgs(arguments),
+          message: _inboxMessageFrom(arguments[NativeMethodParams.message]),
         ));
         break;
       case NativeMethods.inboxMessageDismissed:
         _inboxEventStreamController.add(_InboxEvent(
           type: _InboxEventType.messageDismissed,
-          message: _inboxMessageFromArgs(arguments),
+          message: _inboxMessageFrom(arguments[NativeMethodParams.message]),
         ));
         break;
     }
   }
-
-  /// Parses the `message` map that native sends alongside inbox events into an
-  /// [InboxMessage], using the same serialization shape as `inboxMessagesChanged`.
-  InboxMessage _inboxMessageFromArgs(Map<String, dynamic> arguments) {
-    final messageMap = (arguments[NativeMethodParams.message]
-            as Map<Object?, Object?>)
-        .cast<String, dynamic>();
-    return InboxMessage.fromMap(messageMap);
-  }
 }
+
+/// Parses one inbox message map from native. Inbox fetches, `inboxMessagesChanged`
+/// and inbox events all send messages in this shape.
+InboxMessage _inboxMessageFrom(Object? map) =>
+    InboxMessage.fromMap((map as Map<Object?, Object?>).cast<String, dynamic>());
 
 /// Type of inbox event forwarded from native.
 enum _InboxEventType {

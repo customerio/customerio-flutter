@@ -163,8 +163,6 @@ jobs:
           lane: "update_flutter_sdk_version"
         env:
           SDK_VERSION_NAME: ${{ env.SDK_VERSION_NAME }}
-          APP_VERSION_NAME: ${{ env.APP_VERSION_NAME }}
-          APP_VERSION_CODE: ${{ env.APP_VERSION_CODE }}
 
       - name: Update Sample App Version
         uses: maierj/fastlane-action@182983d8f94bad9884001c03c1c2786f4c7165ed # v3.2.0
@@ -173,7 +171,6 @@ jobs:
           lane: "update_flutter_android_app_version"
           options: ${{ inputs.use_latest_sdk_version == true && format('{{"version_name":"{0}"}}', env.SDK_RELEASE_VERSION) || '' }}
         env:
-          SDK_VERSION_NAME: ${{ env.SDK_VERSION_NAME }}
           APP_VERSION_NAME: ${{ env.APP_VERSION_NAME }}
           APP_VERSION_CODE: ${{ env.APP_VERSION_CODE }}
 
@@ -288,9 +285,6 @@ jobs:
       run:
         working-directory: apps/${{ inputs.sample_app_name }}
     runs-on: xcode-27
-    outputs:
-      APP_VERSION_NAME: ${{ steps.set_output.outputs.APP_VERSION_NAME }}
-      APP_VERSION_CODE: ${{ steps.set_output.outputs.APP_VERSION_CODE }}
     name: Building iOS sample app ${{ inputs.sample_app_name }}
     steps:
       - name: Check out code
@@ -392,8 +386,6 @@ jobs:
           lane: "update_flutter_sdk_version"
         env:
           SDK_VERSION_NAME: ${{ env.SDK_VERSION_NAME }}
-          APP_VERSION_NAME: ${{ env.APP_VERSION_NAME }}
-          APP_VERSION_CODE: ${{ env.APP_VERSION_CODE }}
 
       - name: Update Sample App Version
         uses: maierj/fastlane-action@182983d8f94bad9884001c03c1c2786f4c7165ed # v3.2.0
@@ -402,7 +394,6 @@ jobs:
           lane: "update_flutter_ios_app_version"
           options: ${{ inputs.use_latest_sdk_version == true && format('{{"version_name":"{0}"}}', env.SDK_RELEASE_VERSION) || '' }}
         env:
-          SDK_VERSION_NAME: ${{ env.SDK_VERSION_NAME }}
           APP_VERSION_NAME: ${{ env.APP_VERSION_NAME }}
           APP_VERSION_CODE: ${{ env.APP_VERSION_CODE }}
 
@@ -534,12 +525,6 @@ jobs:
           else
             echo "APP_SDK_BUILD_VERSION=${{ env.SDK_VERSION_NAME }}" >> $GITHUB_ENV
           fi
-
-      - name: Set job outputs
-        id: set_output
-        run: |
-          echo "APP_VERSION_NAME=${{ env.APP_VERSION_NAME }}" >> $GITHUB_OUTPUT
-          echo "APP_VERSION_CODE=${{ env.APP_VERSION_CODE }}" >> $GITHUB_OUTPUT
 
       - name: Send Slack Notification for Sample App Builds (iOS)
         if: ${{ always() && inputs.is_primary_app && inputs.should_distribute }}

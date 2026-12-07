@@ -14,11 +14,6 @@ import io.flutter.plugin.common.MethodChannel
  */
 internal interface NativeModuleBridge : MethodChannel.MethodCallHandler, ActivityAware {
     /**
-     * Unique name of module to identify between other modules
-     */
-    val moduleName: String
-
-    /**
      * Flutter communication channel to communicate with Native SDK
      */
     val flutterCommunicationChannel: MethodChannel

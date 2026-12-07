@@ -18,7 +18,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.customer.messaginginbox.NotificationInboxOverlay
 import io.customer.messaginginbox.NotificationInboxView
 import io.flutter.plugin.common.BinaryMessenger
-import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.platform.PlatformView
 import kotlinx.coroutines.CoroutineScope
@@ -42,13 +41,13 @@ import kotlinx.coroutines.launch
 internal class NotificationInboxPlatformView(
     context: Context,
     id: Int,
-    @Suppress("UNUSED_PARAMETER") creationParams: Map<String, Any?>?,
     messenger: BinaryMessenger,
     private val component: InboxComponent,
-) : PlatformView, MethodChannel.MethodCallHandler {
+) : PlatformView {
 
-    private val methodChannel: MethodChannel =
-        MethodChannel(messenger, "${channelPrefix(component)}$id")
+    // Only the bell reports anything to Dart (its taps), so only the bell has a channel.
+    private val bellChannel: MethodChannel? =
+        if (component == InboxComponent.BELL) MethodChannel(messenger, "$BELL_CHANNEL_PREFIX$id") else null
 
     /**
      * Lifecycle + saved-state owners for the Compose child.
@@ -114,25 +113,20 @@ internal class NotificationInboxPlatformView(
             // Reporting on a consumed ACTION_UP approximates "the bell took this tap" rather than
             // firing for taps that landed on the transparent area around it. Verified on device:
             // Flutter forwards DOWN and UP here with handled = true.
-            if (component == InboxComponent.BELL &&
-                handled &&
-                event.actionMasked == MotionEvent.ACTION_UP
-            ) {
-                methodChannel.invokeMethod(METHOD_ON_TAP, null)
+            if (handled && event.actionMasked == MotionEvent.ACTION_UP) {
+                bellChannel?.invokeMethod(METHOD_ON_TAP, null)
             }
             return handled
         }
     }
 
     init {
-        methodChannel.setMethodCallHandler(this)
         recomposerScope.launch { recomposer.runRecomposeAndApplyChanges() }
     }
 
     override fun getView(): View = container
 
     override fun dispose() {
-        methodChannel.setMethodCallHandler(null)
         // Release the Compose composition tied to this view, then end the lifecycle it observed.
         composeView.disposeComposition()
         composeOwner.destroy()
@@ -140,18 +134,9 @@ internal class NotificationInboxPlatformView(
         recomposerScope.cancel()
     }
 
-    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        // No incoming Dart -> native methods: callbacks flow native -> Dart.
-        result.notImplemented()
-    }
-
     companion object {
         private const val METHOD_ON_TAP = "onTap"
-
-        private fun channelPrefix(component: InboxComponent): String = when (component) {
-            InboxComponent.BELL -> "customer_io_notification_inbox_bell_view_"
-            InboxComponent.VIEW -> "customer_io_notification_inbox_view_"
-        }
+        private const val BELL_CHANNEL_PREFIX = "customer_io_notification_inbox_bell_view_"
     }
 }
 

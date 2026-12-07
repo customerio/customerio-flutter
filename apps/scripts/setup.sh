@@ -152,7 +152,6 @@ EOF
 }
 
 function handle_input() {
-	local prompt=''
 	if [[ -n $1 ]]; then
 		while true; do
 			read -p "Choose [c]ontinue, [q]uit or [r]un: " answer

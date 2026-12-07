@@ -9,19 +9,11 @@ extension FlutterMethodCall {
     ///   - handler: Closure to process the transformed arguments and return a result.
     func native<Arguments, Result>(
         result: FlutterResult,
-        transform: (Any?) throws -> Arguments,
+        transform: (Any?) -> Arguments,
         handler: (Arguments) throws -> Result
     ) {
         do {
-            let args: Arguments
-            do {
-                args = try transform(arguments)
-            } catch {
-                result(FlutterError(code: method, message: "params not available", details: nil))
-                return
-            }
-
-            let response = try handler(args)
+            let response = try handler(transform(arguments))
             if response is Void {
                 // If the result is Unit, then return true to the Flutter side
                 // As returning Void may throw an error on the Flutter side

@@ -29,8 +29,7 @@ import java.util.concurrent.Executors
  */
 internal class CustomerIOPushMessaging(
     pluginBinding: FlutterPlugin.FlutterPluginBinding,
-) : NativeModuleBridge, MethodChannel.MethodCallHandler {
-    override val moduleName: String = "PushMessaging"
+) : NativeModuleBridge {
     private val applicationContext: Context = pluginBinding.applicationContext
     override val flutterCommunicationChannel: MethodChannel =
         MethodChannel(pluginBinding.binaryMessenger, "customer_io_messaging_push")

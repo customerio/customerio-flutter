@@ -27,22 +27,12 @@ android {
         main.java.srcDirs += '../../../shared/android'
     }
 
-    // `copyFlutterAssetsRelease` task is responsible for copying the app's assets from the
-    // Flutter project to the Android project's assets directory.
-    // The `compressReleaseAssets` task, is responsible for compressing the assets into a single archive file for release builds.
-    // By adding a dependency on `copyFlutterAssetsRelease`, the code ensures that the app's assets
-    // are copied to the correct location before they are compressed for release.
-    tasks.matching { it.name == 'compressReleaseAssets' }.configureEach {
-        dependsOn 'copyFlutterAssetsRelease'
-    }
-
     defaultConfig {
         applicationId "io.customer.testbed.flutter.spm"
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion 36
         versionCode 1
         versionName "1.0"
-        multiDexEnabled true
     }
 
     signingConfigs {

@@ -24,13 +24,8 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
     init(with registrar: FlutterPluginRegistrar) {
         super.init()
 
-        methodChannel = FlutterMethodChannel(name: "customer_io_messaging_in_app", binaryMessenger: registrar.messenger())
-
-        guard let methodChannel = methodChannel else {
-            print("customer_io_messaging_in_app methodChannel is nil")
-            return
-        }
-
+        let methodChannel = FlutterMethodChannel(name: "customer_io_messaging_in_app", binaryMessenger: registrar.messenger())
+        self.methodChannel = methodChannel
         registrar.addMethodCallDelegate(self, channel: methodChannel)
 
         // Register the platform view factory for inline in-app messages
@@ -45,7 +40,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
             withId: "customer_io_notification_inbox_bell_view"
         )
         registrar.register(
-            NotificationInboxViewFactory(messenger: registrar.messenger()),
+            NotificationInboxViewFactory(),
             withId: "customer_io_notification_inbox_view"
         )
     }
@@ -73,7 +68,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
             setColorScheme(call: call, result: result)
 
         case "subscribeToInboxMessages":
-            subscribeToInboxMessages(call: call, result: result)
+            subscribeToInboxMessages(result: result)
 
         case "getInboxMessages":
             getInboxMessages(call: call, result: result)
@@ -213,7 +208,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
     /// This sets up a stream that emits the current messages immediately,
     /// then emits again whenever messages change.
     /// This method can be called multiple times safely and will only set up the stream once.
-    private func subscribeToInboxMessages(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    private func subscribeToInboxMessages(result: @escaping FlutterResult) {
         // Only set up once to avoid duplicate streams
         guard messagesStreamTask == nil else {
             result(true)
@@ -221,11 +216,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
         }
 
         guard let inbox = requireInboxInstance() else {
-            result(FlutterError(
-                code: "INBOX_NOT_AVAILABLE",
-                message: "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.",
-                details: nil
-            ))
+            result(inboxNotAvailableError)
             return
         }
 
@@ -243,11 +234,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
 
     private func getInboxMessages(call: FlutterMethodCall, result: @escaping FlutterResult) {
         guard let inbox = requireInboxInstance() else {
-            result(FlutterError(
-                code: "INBOX_NOT_AVAILABLE",
-                message: "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.",
-                details: nil
-            ))
+            result(inboxNotAvailableError)
             return
         }
 
@@ -334,11 +321,17 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
         }
     }
 
+    private static let inboxNotAvailableMessage = "Notification Inbox is not available. Ensure CustomerIO SDK is initialized."
+
+    private var inboxNotAvailableError: FlutterError {
+        FlutterError(code: "INBOX_NOT_AVAILABLE", message: Self.inboxNotAvailableMessage, details: nil)
+    }
+
     /// Returns inbox instance if available, nil otherwise with error logging
     /// Note: Notification Inbox is only available after SDK is initialized
     private func requireInboxInstance() -> NotificationInbox? {
         guard MessagingInApp.shared.implementation != nil else {
-            logger.error("Notification Inbox is not available. Ensure CustomerIO SDK is initialized.")
+            logger.error(Self.inboxNotAvailableMessage)
             return nil
         }
         return MessagingInApp.shared.inbox
@@ -364,11 +357,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
         action: (NotificationInbox, InboxMessage) -> Void
     ) {
         guard let inbox = requireInboxInstance() else {
-            result(FlutterError(
-                code: "INBOX_NOT_AVAILABLE",
-                message: "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.",
-                details: nil
-            ))
+            result(inboxNotAvailableError)
             return
         }
 

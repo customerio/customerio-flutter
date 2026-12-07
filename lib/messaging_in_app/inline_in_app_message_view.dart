@@ -19,7 +19,6 @@ class _InlineMessageConstants {
 
   // Method names
   static const String setElementId = 'setElementId';
-  static const String getElementId = 'getElementId';
   static const String cleanup = 'cleanup';
   static const String onAction = 'onAction';
   static const String onSizeChange = 'onSizeChange';
@@ -128,11 +127,6 @@ class _InlineInAppMessageViewState extends State<InlineInAppMessageView> {
   bool _offstage = true;
   // Tracks pending offstage toggle after animation delay
   Timer? _offstageTimer;
-
-  @override
-  void initState() {
-    super.initState();
-  }
 
   @override
   void dispose() {
@@ -297,12 +291,6 @@ class _InlineInAppMessageViewState extends State<InlineInAppMessageView> {
   /// Sets the element ID for the inline message view
   Future<void> _setElementId(String elementId) async {
     await _safeInvokeMethod(_InlineMessageConstants.setElementId, elementId);
-  }
-
-  /// Gets the current element ID from the native view
-  Future<String?> getElementId() async {
-    return await _safeInvokeMethod<String>(
-        _InlineMessageConstants.getElementId);
   }
 
   /// Safely invokes a method channel method with automatic error handling

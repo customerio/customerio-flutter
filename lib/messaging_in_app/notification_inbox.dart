@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'inbox_message.dart';
 import 'platform_interface.dart';
 

@@ -1,7 +1,5 @@
 source "https://rubygems.org"
 
-git_source(:github) { |repo_name| "https://github.com/#{repo_name}" }
-
 # Security pins for transitive deps (MBL-1691)
 # activesupport 8.x bump (MBL-1682) still deferred. The Ruby floor is no longer the blocker
 # (CI moved to 3.4 in MBL-2245), but cocoapods-core still declares activesupport (>= 5.0, < 8)

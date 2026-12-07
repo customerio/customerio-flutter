@@ -25,7 +25,6 @@ import io.flutter.plugin.common.MethodChannel
 internal class CustomerIOGeofence(
     pluginBinding: FlutterPlugin.FlutterPluginBinding,
 ) : NativeModuleBridge {
-    override val moduleName: String = "Geofence"
     override val flutterCommunicationChannel: MethodChannel =
         MethodChannel(pluginBinding.binaryMessenger, "customer_io_geofence")
     private val logger: Logger = SDKComponent.logger

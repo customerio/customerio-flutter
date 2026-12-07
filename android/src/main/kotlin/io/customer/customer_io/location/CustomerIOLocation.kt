@@ -20,8 +20,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 internal class CustomerIOLocation(
     pluginBinding: FlutterPlugin.FlutterPluginBinding,
-) : NativeModuleBridge, MethodChannel.MethodCallHandler {
-    override val moduleName: String = "Location"
+) : NativeModuleBridge {
     override val flutterCommunicationChannel: MethodChannel =
         MethodChannel(pluginBinding.binaryMessenger, "customer_io_location")
     private val logger: Logger = SDKComponent.logger
