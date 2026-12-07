@@ -57,11 +57,7 @@ if [[ "$pr_release" == 'true' || "$commit_release" == 'true' || "${CI_FULL:-fals
 fi
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-  {
-    echo "pr_release=$pr_release"
-    echo "commit_release=$commit_release"
-    echo "full_validation=$full_validation"
-  } >> "$GITHUB_OUTPUT"
+  echo "full_validation=$full_validation" >> "$GITHUB_OUTPUT"
 fi
 
 echo "Distribution policy classified (pr_release=$pr_release, commit_release=$commit_release, full_validation=$full_validation)."
