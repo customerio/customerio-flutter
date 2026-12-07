@@ -216,11 +216,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
         }
 
         guard let inbox = requireInboxInstance() else {
-            result(FlutterError(
-                code: "INBOX_NOT_AVAILABLE",
-                message: "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.",
-                details: nil
-            ))
+            result(inboxNotAvailableError)
             return
         }
 
@@ -238,11 +234,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
 
     private func getInboxMessages(call: FlutterMethodCall, result: @escaping FlutterResult) {
         guard let inbox = requireInboxInstance() else {
-            result(FlutterError(
-                code: "INBOX_NOT_AVAILABLE",
-                message: "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.",
-                details: nil
-            ))
+            result(inboxNotAvailableError)
             return
         }
 
@@ -329,11 +321,17 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
         }
     }
 
+    private static let inboxNotAvailableMessage = "Notification Inbox is not available. Ensure CustomerIO SDK is initialized."
+
+    private var inboxNotAvailableError: FlutterError {
+        FlutterError(code: "INBOX_NOT_AVAILABLE", message: Self.inboxNotAvailableMessage, details: nil)
+    }
+
     /// Returns inbox instance if available, nil otherwise with error logging
     /// Note: Notification Inbox is only available after SDK is initialized
     private func requireInboxInstance() -> NotificationInbox? {
         guard MessagingInApp.shared.implementation != nil else {
-            logger.error("Notification Inbox is not available. Ensure CustomerIO SDK is initialized.")
+            logger.error(Self.inboxNotAvailableMessage)
             return nil
         }
         return MessagingInApp.shared.inbox
@@ -359,11 +357,7 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
         action: (NotificationInbox, InboxMessage) -> Void
     ) {
         guard let inbox = requireInboxInstance() else {
-            result(FlutterError(
-                code: "INBOX_NOT_AVAILABLE",
-                message: "Notification Inbox is not available. Ensure CustomerIO SDK is initialized.",
-                details: nil
-            ))
+            result(inboxNotAvailableError)
             return
         }
 
