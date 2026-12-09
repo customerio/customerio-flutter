@@ -35,6 +35,73 @@ class NotificationInbox {
     return _platform.messages(topic: topic);
   }
 
+  /// Returns how many inbox messages the current user has.
+  ///
+  /// Reads the messages already on the device and never calls the server, so
+  /// the result always equals the length of the list [getMessages] returns for
+  /// the same [topic].
+  ///
+  /// @param topic Optional topic filter, matched the same way as [getMessages]
+  ///              (case-insensitive). If null, all messages are counted.
+  /// @return Future that resolves to the number of messages
+  Future<int> getTotalCount({String? topic}) {
+    return _platform.getInboxTotalCount(topic: topic);
+  }
+
+  /// Returns how many of the current user's inbox messages are unopened.
+  ///
+  /// Reads the messages already on the device and never calls the server. The
+  /// result always equals the number of messages [getMessages] returns for the
+  /// same [topic] whose [InboxMessage.opened] is false. Use it to set an app
+  /// icon or tab badge once; to keep a badge current, listen to
+  /// [unopenedCount] instead.
+  ///
+  /// @param topic Optional topic filter, matched the same way as [getMessages]
+  ///              (case-insensitive). If null, all messages are counted.
+  /// @return Future that resolves to the number of unopened messages
+  Future<int> getUnopenedCount({String? topic}) {
+    return _platform.getInboxUnopenedCount(topic: topic);
+  }
+
+  /// Returns a stream of the number of unopened inbox messages, for example to
+  /// drive an app icon or tab badge.
+  ///
+  /// Each listener first receives the current count, then a new count only
+  /// when it changes, including 0 when the user logs out or the SDK is reset.
+  /// Every count equals what [getUnopenedCount] returns for the same [topic].
+  /// The stream can be listened to more than once; cancel the subscription
+  /// when it is no longer needed.
+  ///
+  /// If the SDK is not initialized when a listener starts, the stream closes
+  /// without emitting.
+  ///
+  /// Usage: `inbox.unopenedCount().listen((count) { ... })`
+  ///
+  /// @param topic Optional topic filter, matched the same way as [getMessages]
+  ///              (case-insensitive). If null, all messages are counted.
+  /// @return Stream of unopened message counts
+  Stream<int> unopenedCount({String? topic}) {
+    return _platform.inboxUnopenedCount(topic: topic);
+  }
+
+  /// Marks every unopened inbox message as opened/read.
+  ///
+  /// Each message is marked the same way as [markMessageOpened], so each one
+  /// is synced with the server and tracks its own opened metric. Messages that
+  /// are already opened are left alone. Local state is updated by the time the
+  /// returned future completes, so [getUnopenedCount] read afterwards is
+  /// current; the server calls finish in the background.
+  ///
+  /// If the user changes (logout, reset or a new identify) while messages are
+  /// being marked, the SDK stops so no message is marked for another user.
+  ///
+  /// @param topic Optional topic filter, matched the same way as [getMessages]
+  ///              (case-insensitive). If null, all unopened messages are marked.
+  /// @return Future that completes once local state is updated
+  Future<void> markAllMessagesOpened({String? topic}) {
+    return _platform.markAllInboxMessagesOpened(topic: topic);
+  }
+
   /// Marks an inbox message as opened/read.
   /// Updates local state immediately and syncs with the server.
   ///

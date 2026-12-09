@@ -28,6 +28,12 @@ class CustomerIOMessagingInAppMethodChannel
   /// [InboxEventListener]. Null when no listener is registered.
   StreamSubscription<_InboxEvent>? _inboxEventSubscription;
 
+  /// Listeners of [inboxUnopenedCount], keyed by the subscription ID native
+  /// sends back with each count. An entry is removed when its listener cancels
+  /// or its native subscription fails.
+  final Map<int, MultiStreamController<int>> _unopenedCountListeners = {};
+  int _nextUnopenedCountSubscriptionId = 0;
+
   @override
   void dismissMessage() {
     return methodChannel.invokeNativeMethodVoid(NativeMethods.dismissMessage);
@@ -161,6 +167,73 @@ class CustomerIOMessagingInAppMethodChannel
   }
 
   @override
+  Future<int> getInboxTotalCount({String? topic}) async {
+    final result = await methodChannel.invokeMethod<int>(
+      NativeMethods.getInboxTotalCount,
+      topic != null ? {NativeMethodParams.topic: topic} : null,
+    );
+    return result ?? 0;
+  }
+
+  @override
+  Future<int> getInboxUnopenedCount({String? topic}) async {
+    final result = await methodChannel.invokeMethod<int>(
+      NativeMethods.getInboxUnopenedCount,
+      topic != null ? {NativeMethodParams.topic: topic} : null,
+    );
+    return result ?? 0;
+  }
+
+  /// Unlike [messages], which shares one native subscription between all Dart
+  /// listeners, each listener here gets its own native subscription. That is
+  /// what gives every listener the current count first, even one that starts
+  /// listening long after another, and lets native stop counting for a topic
+  /// once nobody listens to it.
+  @override
+  Stream<int> inboxUnopenedCount({String? topic}) {
+    return Stream<int>.multi((controller) {
+      final subscriptionId = _nextUnopenedCountSubscriptionId++;
+      _unopenedCountListeners[subscriptionId] = controller;
+
+      controller.onCancel = () {
+        // Already gone when the native subscription failed and closed this listener.
+        if (_unopenedCountListeners.remove(subscriptionId) == null) {
+          return;
+        }
+        methodChannel.invokeNativeMethodVoid(
+          NativeMethods.unsubscribeFromInboxUnopenedCount,
+          {NativeMethodParams.subscriptionId: subscriptionId},
+        );
+      };
+
+      // Raw channel so a failure (the SDK not initialized yet) is visible here: the listener is
+      // closed without emitting, matching the native SDKs, instead of waiting forever for a count.
+      methodChannel.invokeMethod<void>(
+        NativeMethods.subscribeToInboxUnopenedCount,
+        {
+          NativeMethodParams.subscriptionId: subscriptionId,
+          NativeMethodParams.topic: ?topic,
+        },
+      ).catchError((Object error) {
+        if (kDebugMode) {
+          print('Failed to subscribe to the inbox unopened count: $error');
+        }
+        if (_unopenedCountListeners.remove(subscriptionId) != null) {
+          controller.close();
+        }
+      });
+    });
+  }
+
+  @override
+  Future<void> markAllInboxMessagesOpened({String? topic}) {
+    return methodChannel.invokeMethod<void>(
+      NativeMethods.markAllInboxMessagesOpened,
+      topic != null ? {NativeMethodParams.topic: topic} : null,
+    );
+  }
+
+  @override
   void markInboxMessageOpened({required InboxMessage message}) {
     methodChannel.invokeNativeMethodVoid(
       NativeMethods.markInboxMessageOpened,
@@ -230,6 +303,15 @@ class CustomerIOMessagingInAppMethodChannel
                 .toList() ??
             [];
         _inboxMessagesStreamController.add(messagesList);
+        break;
+      case NativeMethods.inboxUnopenedCountChanged:
+        // A count for a listener that has since cancelled can still be in flight; drop it.
+        final subscriptionId =
+            arguments[NativeMethodParams.subscriptionId] as int?;
+        final count = arguments[NativeMethodParams.count] as int?;
+        if (subscriptionId != null && count != null) {
+          _unopenedCountListeners[subscriptionId]?.add(count);
+        }
         break;
       case NativeMethods.inboxMessageActionTaken:
         _inboxEventStreamController.add(_InboxEvent(

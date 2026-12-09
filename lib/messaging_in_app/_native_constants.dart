@@ -8,6 +8,19 @@ class NativeMethods {
   static const String markInboxMessageUnopened = "markInboxMessageUnopened";
   static const String markInboxMessageDeleted = "markInboxMessageDeleted";
   static const String trackInboxMessageClicked = "trackInboxMessageClicked";
+  static const String getInboxTotalCount = "getInboxTotalCount";
+  static const String getInboxUnopenedCount = "getInboxUnopenedCount";
+  static const String markAllInboxMessagesOpened = "markAllInboxMessagesOpened";
+
+  // Unopened count stream (Dart -> native). Each Dart listener gets its own native subscription,
+  // keyed by a subscription ID, so each one receives the current count when it starts listening.
+  static const String subscribeToInboxUnopenedCount =
+      "subscribeToInboxUnopenedCount";
+  static const String unsubscribeFromInboxUnopenedCount =
+      "unsubscribeFromInboxUnopenedCount";
+
+  // Unopened count stream callback (native -> Dart).
+  static const String inboxUnopenedCountChanged = "inboxUnopenedCountChanged";
 
   // Inbox event listener registration (Dart -> native)
   static const String registerInboxEventListener = "registerInboxEventListener";
@@ -30,4 +43,6 @@ class NativeMethodParams {
   static const String actionName = "actionName";
   static const String colorScheme = "colorScheme";
   static const String messages = "messages";
+  static const String subscriptionId = "subscriptionId";
+  static const String count = "count";
 }

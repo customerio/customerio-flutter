@@ -169,7 +169,11 @@ public final class CustomerIOLocationPlatform {
 public final class CustomerIOMessagingInAppPlatform {
 	public fun new(): CustomerIOMessagingInAppPlatform;
 	public fun dismissMessage();
+	public fun getInboxTotalCount(String? topic): Future<int> async;
+	public fun getInboxUnopenedCount(String? topic): Future<int> async;
 	public fun getMessages(String? topic): Future<List<InboxMessage>> async;
+	public fun inboxUnopenedCount(String? topic): Stream<int>;
+	public fun markAllInboxMessagesOpened(String? topic): Future<void> async;
 	public fun markInboxMessageDeleted(required InboxMessage message);
 	public fun markInboxMessageOpened(required InboxMessage message);
 	public fun markInboxMessageUnopened(required InboxMessage message);
@@ -454,6 +458,9 @@ public final class ModalPresentationAndroid {
 public final class NotificationInbox {
 	public fun new(CustomerIOMessagingInAppPlatform? platform): NotificationInbox;
 	public fun getMessages(String? topic): Future<List<InboxMessage>> async;
+	public fun getTotalCount(String? topic): Future<int> async;
+	public fun getUnopenedCount(String? topic): Future<int> async;
+	public fun markAllMessagesOpened(String? topic): Future<void> async;
 	public fun markMessageDeleted(InboxMessage message);
 	public fun markMessageOpened(InboxMessage message);
 	public fun markMessageUnopened(InboxMessage message);
@@ -462,6 +469,7 @@ public final class NotificationInbox {
 		InboxMessage message,
 		String? actionName
 	);
+	public fun unopenedCount(String? topic): Stream<int>;
 }
 
 public final class NotificationInboxAccessibilityLabels {

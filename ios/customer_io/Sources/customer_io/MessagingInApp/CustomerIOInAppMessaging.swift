@@ -11,6 +11,11 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
     // and allows proper cleanup via cancellation.
     private var messagesStreamTask: Task<Void, Never>?
 
+    // Tasks that consume an unopened count stream, one per Dart listener, keyed by the subscription
+    // ID Dart chose. Each Dart listener gets its own native stream so each one receives the current
+    // count first. Only touched from `handle` and `deinit`, which Flutter runs on the main thread.
+    private var unopenedCountTasks: [Int: Task<Void, Never>] = [:]
+
     // The forwarder THIS plugin instance installed on the SDK, or nil if it has none installed.
     // Compared by identity against `InstalledInboxForwarder.current` so teardown only clears a
     // forwarder that is both ours and still the one the SDK holds. A plain "did I register" flag
@@ -50,6 +55,8 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
         methodChannel = nil
         messagesStreamTask?.cancel()
         messagesStreamTask = nil
+        unopenedCountTasks.values.forEach { $0.cancel() }
+        unopenedCountTasks.removeAll()
         // The forwarder reports every action as host-handled, so leaving it installed after the
         // engine is torn down would suppress the SDK's own navigation with no Flutter side left to
         // handle it. Restore default handling here, the iOS equivalent of Android's engine detach.
@@ -72,6 +79,21 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
 
         case "getInboxMessages":
             getInboxMessages(call: call, result: result)
+
+        case "getInboxTotalCount":
+            getInboxTotalCount(call: call, result: result)
+
+        case "getInboxUnopenedCount":
+            getInboxUnopenedCount(call: call, result: result)
+
+        case "subscribeToInboxUnopenedCount":
+            subscribeToInboxUnopenedCount(call: call, result: result)
+
+        case "unsubscribeFromInboxUnopenedCount":
+            unsubscribeFromInboxUnopenedCount(call: call, result: result)
+
+        case "markAllInboxMessagesOpened":
+            markAllInboxMessagesOpened(call: call, result: result)
 
         case "markInboxMessageOpened":
             markInboxMessageOpened(call: call, result: result)
@@ -262,6 +284,92 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
                 }
             }
         }
+    }
+
+    private func getInboxTotalCount(call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let inbox = requireInboxInstance() else {
+            result(inboxNotAvailableError)
+            return
+        }
+        let topic = topicArgument(from: call)
+
+        Task {
+            let count = await inbox.getTotalCount(topic: topic)
+            await MainActor.run { result(count) }
+        }
+    }
+
+    private func getInboxUnopenedCount(call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let inbox = requireInboxInstance() else {
+            result(inboxNotAvailableError)
+            return
+        }
+        let topic = topicArgument(from: call)
+
+        Task {
+            let count = await inbox.getUnopenedCount(topic: topic)
+            await MainActor.run { result(count) }
+        }
+    }
+
+    /// Starts an unopened count stream for one Dart listener. The SDK stream emits the current count
+    /// first, then only when it changes (0 on reset or logout); each count goes to Dart tagged with
+    /// the listener's subscription ID.
+    private func subscribeToInboxUnopenedCount(call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let subscriptionId = subscriptionIdArgument(from: call) else {
+            result(FlutterError(code: "INVALID_ARGUMENTS", message: "Missing subscriptionId", details: nil))
+            return
+        }
+        guard let inbox = requireInboxInstance() else {
+            result(inboxNotAvailableError)
+            return
+        }
+        let topic = topicArgument(from: call)
+
+        // Dart numbers its listeners from 0 again after a hot restart, so an ID can arrive while the
+        // previous isolate's stream with that ID is still running. Replace it rather than run both.
+        unopenedCountTasks[subscriptionId]?.cancel()
+        unopenedCountTasks[subscriptionId] = Task { [weak self] in
+            for await count in inbox.unopenedCount(topic: topic) {
+                guard let self else { return }
+                self.invokeDartMethod(
+                    "inboxUnopenedCountChanged",
+                    ["subscriptionId": subscriptionId, "count": count]
+                )
+            }
+        }
+        result(true)
+    }
+
+    private func unsubscribeFromInboxUnopenedCount(call: FlutterMethodCall, result: @escaping FlutterResult) {
+        if let subscriptionId = subscriptionIdArgument(from: call) {
+            unopenedCountTasks.removeValue(forKey: subscriptionId)?.cancel()
+        }
+        result(true)
+    }
+
+    /// Completes once the SDK has applied the marks to local state, so counts read right after are
+    /// current. Each message goes through the SDK's per-message opened path (server update and opened
+    /// metric).
+    private func markAllInboxMessagesOpened(call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let inbox = requireInboxInstance() else {
+            result(inboxNotAvailableError)
+            return
+        }
+        let topic = topicArgument(from: call)
+
+        Task {
+            await inbox.markAllMessagesOpened(topic: topic)
+            await MainActor.run { result(true) }
+        }
+    }
+
+    private func topicArgument(from call: FlutterMethodCall) -> String? {
+        (call.arguments as? [String: Any])?["topic"] as? String
+    }
+
+    private func subscriptionIdArgument(from call: FlutterMethodCall) -> Int? {
+        (call.arguments as? [String: Any])?["subscriptionId"] as? Int
     }
 
     private func markInboxMessageOpened(call: FlutterMethodCall, result: @escaping FlutterResult) {
