@@ -9,7 +9,7 @@ class NotificationInbox {
   final CustomerIOMessagingInAppPlatform _platform;
 
   NotificationInbox({CustomerIOMessagingInAppPlatform? platform})
-      : _platform = platform ?? CustomerIOMessagingInAppPlatform.instance;
+    : _platform = platform ?? CustomerIOMessagingInAppPlatform.instance;
 
   /// Retrieves inbox messages asynchronously.
   ///
@@ -37,9 +37,9 @@ class NotificationInbox {
 
   /// Returns how many inbox messages the current user has.
   ///
-  /// Reads the messages already on the device and never calls the server, so
-  /// the result always equals the length of the list [getMessages] returns for
-  /// the same [topic].
+  /// Reads the messages already on the device and never calls the server.
+  /// Counts the messages [getMessages] returns for the same [topic], leaving
+  /// out any whose [InboxMessage.expiry] has passed.
   ///
   /// @param topic Optional topic filter, matched the same way as [getMessages]
   ///              (case-insensitive). If null, all messages are counted.
@@ -50,9 +50,10 @@ class NotificationInbox {
 
   /// Returns how many of the current user's inbox messages are unopened.
   ///
-  /// Reads the messages already on the device and never calls the server. The
-  /// result always equals the number of messages [getMessages] returns for the
-  /// same [topic] whose [InboxMessage.opened] is false. Use it to set an app
+  /// Reads the messages already on the device and never calls the server.
+  /// Counts the messages [getMessages] returns for the same [topic] whose
+  /// [InboxMessage.opened] is false, leaving out any whose
+  /// [InboxMessage.expiry] has passed. Use it to set an app
   /// icon or tab badge once; to keep a badge current, listen to
   /// [unopenedCount] instead.
   ///
@@ -68,7 +69,11 @@ class NotificationInbox {
   ///
   /// Each listener first receives the current count, then a new count only
   /// when it changes, including 0 when the user logs out or the SDK is reset.
-  /// Every count equals what [getUnopenedCount] returns for the same [topic].
+  /// Every count equals what [getUnopenedCount] returns for the same [topic],
+  /// so expired messages are left out. A message expiring is not an inbox
+  /// change on its own, so the count catches up at the next change; listen
+  /// again (for example when the app comes to the foreground) for a fresh
+  /// value.
   /// The stream can be listened to more than once; cancel the subscription
   /// when it is no longer needed.
   ///
@@ -85,6 +90,9 @@ class NotificationInbox {
   }
 
   /// Marks every unopened inbox message as opened/read.
+  ///
+  /// Acts on the messages [getUnopenedCount] counts, so expired messages are
+  /// left as they are.
   ///
   /// Each message is marked the same way as [markMessageOpened], so each one
   /// is synced with the server and tracks its own opened metric. Messages that
@@ -133,6 +141,8 @@ class NotificationInbox {
   /// @param actionName Optional name of the action clicked (e.g., "view_details", "dismiss")
   void trackMessageClicked(InboxMessage message, {String? actionName}) {
     _platform.trackInboxMessageClicked(
-        message: message, actionName: actionName);
+      message: message,
+      actionName: actionName,
+    );
   }
 }
