@@ -102,6 +102,7 @@ class NotificationInbox {
   ///
   /// If the user changes (logout, reset or a new identify) while messages are
   /// being marked, the SDK stops so no message is marked for another user.
+  /// Messages it already marked stay marked.
   ///
   /// @param topic Optional topic filter, matched the same way as [getMessages]
   ///              (case-insensitive). If null, all unopened messages are marked.
