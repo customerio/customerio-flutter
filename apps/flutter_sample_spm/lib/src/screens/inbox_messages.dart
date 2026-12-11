@@ -20,6 +20,14 @@ class _InboxMessagesScreenState extends State<InboxMessagesScreen> {
   List<InboxMessage> _messages = [];
   bool _isLoading = false;
   StreamSubscription? _messagesSubscription;
+  StreamSubscription<int>? _unopenedCountSubscription;
+  // From the unopenedCount stream, as an app would drive a badge.
+  int? _unopenedCount;
+  // From getUnopenedCount and getTotalCount, read on load, refresh and mark all.
+  int? _fetchedUnopenedCount;
+  int? _fetchedTotalCount;
+  // Only the latest read is shown, so an older one finishing late can't overwrite it.
+  int _countsRequest = 0;
 
   @override
   void initState() {
@@ -35,8 +43,38 @@ class _InboxMessagesScreenState extends State<InboxMessagesScreen> {
       });
     });
 
+    _unopenedCountSubscription = _inbox.unopenedCount().listen((count) {
+      if (mounted) setState(() => _unopenedCount = count);
+    });
+
     // Fetch messages
     _fetchMessages();
+  }
+
+  Future<void> _fetchCounts() async {
+    final request = ++_countsRequest;
+    try {
+      final unopened = await _inbox.getUnopenedCount();
+      final total = await _inbox.getTotalCount();
+      if (mounted && request == _countsRequest) {
+        setState(() {
+          _fetchedUnopenedCount = unopened;
+          _fetchedTotalCount = total;
+        });
+      }
+    } catch (_) {
+      // The SDK is not initialized yet; the counts stay unknown.
+    }
+  }
+
+  Future<void> _markAllOpened() async {
+    await _inbox.markAllMessagesOpened();
+    await _fetchCounts();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All messages marked as read')),
+      );
+    }
   }
 
   Future<void> _fetchMessages() async {
@@ -49,6 +87,7 @@ class _InboxMessagesScreenState extends State<InboxMessagesScreen> {
           _isLoading = false;
         });
       }
+      await _fetchCounts();
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -62,6 +101,7 @@ class _InboxMessagesScreenState extends State<InboxMessagesScreen> {
   @override
   void dispose() {
     _messagesSubscription?.cancel();
+    _unopenedCountSubscription?.cancel();
     super.dispose();
   }
 
@@ -157,10 +197,34 @@ class _InboxMessagesScreenState extends State<InboxMessagesScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
+        actions: [
+          IconButton(
+            key: const Key('inbox_mark_all_read'),
+            tooltip: 'Mark all as read',
+            icon: const Icon(Icons.done_all),
+            onPressed: _markAllOpened,
+          ),
+        ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _fetchMessages,
-        child: _buildBody(),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              'Unread (stream): ${_unopenedCount ?? '-'}   '
+              'Unread (fetched): ${_fetchedUnopenedCount ?? '-'}   '
+              'Total: ${_fetchedTotalCount ?? '-'}',
+              key: const Key('inbox_counts'),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _fetchMessages,
+              child: _buildBody(),
+            ),
+          ),
+        ],
       ),
     );
   }

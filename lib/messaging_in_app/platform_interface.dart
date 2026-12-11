@@ -80,6 +80,24 @@ abstract class CustomerIOMessagingInAppPlatform extends PlatformInterface {
     throw UnimplementedError('messages() has not been implemented.');
   }
 
+  Future<int> getInboxTotalCount({String? topic}) {
+    throw UnimplementedError('getInboxTotalCount() has not been implemented.');
+  }
+
+  Future<int> getInboxUnopenedCount({String? topic}) {
+    throw UnimplementedError(
+        'getInboxUnopenedCount() has not been implemented.');
+  }
+
+  Stream<int> inboxUnopenedCount({String? topic}) {
+    throw UnimplementedError('inboxUnopenedCount() has not been implemented.');
+  }
+
+  Future<void> markAllInboxMessagesOpened({String? topic}) {
+    throw UnimplementedError(
+        'markAllInboxMessagesOpened() has not been implemented.');
+  }
+
   void markInboxMessageOpened({required InboxMessage message}) {
     throw UnimplementedError(
         'markInboxMessageOpened() has not been implemented.');

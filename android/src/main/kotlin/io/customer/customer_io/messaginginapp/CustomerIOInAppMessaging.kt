@@ -14,6 +14,7 @@ import io.customer.messaginginapp.di.inAppMessaging
 import io.customer.messaginginapp.gist.data.model.InboxMessage
 import io.customer.messaginginapp.gist.data.model.response.InboxMessageFactory
 import io.customer.messaginginapp.inbox.NotificationInbox
+import io.customer.messaginginapp.inbox.NotificationInboxUnopenedCountListener
 import io.customer.messaginginapp.type.InAppEventListener
 import io.customer.messaginginapp.type.InAppMessage
 import io.customer.messaginginapp.type.InboxEventListener
@@ -47,6 +48,12 @@ internal class CustomerIOInAppMessaging(
     private val inboxListenerLock = Any()
     private val inboxChangeListener = FlutterNotificationInboxChangeListener.instance
     private var isInboxChangeListenerSetup = false
+
+    // Unopened count listeners, one per Dart listener, keyed by the subscription ID Dart chose.
+    // Each Dart listener gets its own native listener so each one receives the current count first.
+    // Only touched on the main thread: Flutter delivers method calls and engine detach there, and
+    // the SDK requires adding count listeners on main.
+    private val unopenedCountListeners = mutableMapOf<Int, NotificationInboxUnopenedCountListener>()
 
     // The forwarder THIS plugin instance installed on the SDK, or null if it has none installed.
     // Compared by identity against [InstalledInboxForwarder.current] so teardown only clears a
@@ -106,6 +113,7 @@ internal class CustomerIOInAppMessaging(
 
     override fun onDetachedFromEngine() {
         clearInboxChangeListener()
+        clearUnopenedCountListeners()
         clearInboxEventListener()
         super.onDetachedFromEngine()
     }
@@ -116,6 +124,11 @@ internal class CustomerIOInAppMessaging(
             "setColorScheme" -> call.nativeMapArgs(result, ::setColorScheme)
             "subscribeToInboxMessages" -> setupInboxChangeListener(call, result)
             "getInboxMessages" -> getInboxMessages(call, result)
+            "getInboxTotalCount" -> getInboxTotalCount(call, result)
+            "getInboxUnopenedCount" -> getInboxUnopenedCount(call, result)
+            "subscribeToInboxUnopenedCount" -> subscribeToInboxUnopenedCount(call, result)
+            "unsubscribeFromInboxUnopenedCount" -> unsubscribeFromInboxUnopenedCount(call, result)
+            "markAllInboxMessagesOpened" -> markAllInboxMessagesOpened(call, result)
             "markInboxMessageOpened" -> call.nativeMapArgs(result, ::markInboxMessageOpened)
             "markInboxMessageUnopened" -> call.nativeMapArgs(result, ::markInboxMessageUnopened)
             "markInboxMessageDeleted" -> call.nativeMapArgs(result, ::markInboxMessageDeleted)
@@ -348,6 +361,90 @@ internal class CustomerIOInAppMessaging(
             }
         }
     }
+
+    private fun getInboxTotalCount(call: MethodCall, result: MethodChannel.Result) {
+        val inbox = requireInboxInstance() ?: run {
+            result.error("INBOX_NOT_AVAILABLE", INBOX_NOT_AVAILABLE_MESSAGE, null)
+            return
+        }
+        // The SDK calls back on its own coroutine scope; Flutter results must be sent on main.
+        inbox.fetchTotalCount(call.topicArgument()) { count ->
+            runOnMainThread { result.success(count) }
+        }
+    }
+
+    private fun getInboxUnopenedCount(call: MethodCall, result: MethodChannel.Result) {
+        val inbox = requireInboxInstance() ?: run {
+            result.error("INBOX_NOT_AVAILABLE", INBOX_NOT_AVAILABLE_MESSAGE, null)
+            return
+        }
+        inbox.fetchUnopenedCount(call.topicArgument()) { count ->
+            runOnMainThread { result.success(count) }
+        }
+    }
+
+    /**
+     * Adds an unopened count listener for one Dart listener. The SDK calls it on main right away
+     * with the current count, then only when the count changes (0 on reset or logout); each count
+     * goes to Dart tagged with the listener's subscription ID.
+     */
+    private fun subscribeToInboxUnopenedCount(call: MethodCall, result: MethodChannel.Result) {
+        val subscriptionId = call.subscriptionIdArgument() ?: run {
+            result.error("INVALID_ARGUMENTS", "Missing subscriptionId", null)
+            return
+        }
+        val inbox = requireInboxInstance() ?: run {
+            result.error("INBOX_NOT_AVAILABLE", INBOX_NOT_AVAILABLE_MESSAGE, null)
+            return
+        }
+
+        // Dart numbers its listeners from 0 again after a hot restart, so an ID can arrive while the
+        // previous isolate's listener with that ID is still registered. Replace it rather than keep both.
+        unopenedCountListeners.remove(subscriptionId)?.let(inbox::removeUnopenedCountListener)
+
+        val listener = NotificationInboxUnopenedCountListener { count ->
+            flutterCommunicationChannel.invokeMethod(
+                "inboxUnopenedCountChanged",
+                mapOf("subscriptionId" to subscriptionId, "count" to count)
+            )
+        }
+        unopenedCountListeners[subscriptionId] = listener
+        inbox.addUnopenedCountListener(listener, call.topicArgument())
+        result.success(true)
+    }
+
+    private fun unsubscribeFromInboxUnopenedCount(call: MethodCall, result: MethodChannel.Result) {
+        call.subscriptionIdArgument()
+            ?.let(unopenedCountListeners::remove)
+            ?.let { listener -> inAppMessagingModule?.inbox()?.removeUnopenedCountListener(listener) }
+        result.success(true)
+    }
+
+    private fun clearUnopenedCountListeners() {
+        val inbox = inAppMessagingModule?.inbox()
+        unopenedCountListeners.values.forEach { inbox?.removeUnopenedCountListener(it) }
+        unopenedCountListeners.clear()
+    }
+
+    /**
+     * The SDK updates local state before returning, so counts read after the Dart future completes
+     * are current. Each message goes through the SDK's per-message opened path (server update and
+     * opened metric), which finishes in the background.
+     */
+    private fun markAllInboxMessagesOpened(call: MethodCall, result: MethodChannel.Result) {
+        val inbox = requireInboxInstance() ?: run {
+            result.error("INBOX_NOT_AVAILABLE", INBOX_NOT_AVAILABLE_MESSAGE, null)
+            return
+        }
+        inbox.markAllMessagesOpened(call.topicArgument())
+        result.success(true)
+    }
+
+    private fun MethodCall.topicArgument(): String? = (arguments as? Map<*, *>)?.get("topic") as? String
+
+    // Dart sends small ints as Integer and larger ones as Long.
+    private fun MethodCall.subscriptionIdArgument(): Int? =
+        ((arguments as? Map<*, *>)?.get("subscriptionId") as? Number)?.toInt()
 
     private fun markInboxMessageOpened(params: Map<String, Any>) {
         val message = params.getAs<Map<String, Any>>("message")
