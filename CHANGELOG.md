@@ -1,3 +1,9 @@
+## [6.1.1](https://github.com/customerio/customerio-flutter/compare/6.1.0...6.1.1) (2026-12-11)
+
+### Bug Fixes
+
+* update Customer.io native SDKs (iOS 5.4.9, Android 5.3.0) ([#470](https://github.com/customerio/customerio-flutter/issues/470)) ([abf3ea6](https://github.com/customerio/customerio-flutter/commit/abf3ea6e407005857c14424f5cb7018ac8d96d9b))
+
 ## [6.1.0](https://github.com/customerio/customerio-flutter/compare/6.0.6...6.1.0) (2026-12-04)
 
 ### Features
