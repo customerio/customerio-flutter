@@ -1,3 +1,9 @@
+## [6.2.0](https://github.com/customerio/customerio-flutter/compare/6.1.1...6.2.0) (2026-12-11)
+
+### Features
+
+* add inbox counts, an unopened count stream and mark all as opened ([#468](https://github.com/customerio/customerio-flutter/issues/468)) ([710c0fa](https://github.com/customerio/customerio-flutter/commit/710c0fa51bbe9e7da51d2ad664920d069bc24a91))
+
 ## [6.1.1](https://github.com/customerio/customerio-flutter/compare/6.1.0...6.1.1) (2026-12-11)
 
 ### Bug Fixes
