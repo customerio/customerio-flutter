@@ -12,11 +12,6 @@ on:
         description: "Name of the sample app directory to build (e.g. flutter_sample_spm)"
         type: string
         required: true
-      cio_workspace_name:
-        description: "Customer.io workspace name for the sample app"
-        type: string
-        required: false
-        default: "Mobile: Flutter"
       is_primary_app:
         description: "Whether this is the primary sample app (controls distribution groups and Slack notifications)"
         type: boolean
@@ -181,7 +176,7 @@ jobs:
           echo "BUILD_TIMESTAMP=$(date +%s)" >> "$ENV_FILE"
           echo "CDP_API_KEY=${{ secrets[format('CUSTOMERIO_{0}_WORKSPACE_CDP_API_KEY', inputs.sample_app_name)] }}" >> "$ENV_FILE"
           echo "SITE_ID=${{ secrets[format('CUSTOMERIO_{0}_WORKSPACE_SITE_ID', inputs.sample_app_name)] }}" >> "$ENV_FILE"
-          echo "WORKSPACE_NAME=${{ inputs.cio_workspace_name }}" >> "$ENV_FILE"
+          echo "WORKSPACE_NAME=${{ secrets[format('CUSTOMERIO_{0}_WORKSPACE_NAME', inputs.sample_app_name)] }}" >> "$ENV_FILE"
           echo "BRANCH_NAME=${{ env.BRANCH_NAME }}" >> "$ENV_FILE"
           echo "COMMIT_HASH=${{ env.COMMIT_HASH }}" >> "$ENV_FILE"
           LAST_TAG="${LATEST_TAG:-untagged}"
@@ -404,7 +399,7 @@ jobs:
           echo "BUILD_TIMESTAMP=$(date +%s)" >> "$ENV_FILE"
           echo "CDP_API_KEY=${{ secrets[format('CUSTOMERIO_{0}_WORKSPACE_CDP_API_KEY', inputs.sample_app_name)] }}" >> "$ENV_FILE"
           echo "SITE_ID=${{ secrets[format('CUSTOMERIO_{0}_WORKSPACE_SITE_ID', inputs.sample_app_name)] }}" >> "$ENV_FILE"
-          echo "WORKSPACE_NAME=${{ inputs.cio_workspace_name }}" >> "$ENV_FILE"
+          echo "WORKSPACE_NAME=${{ secrets[format('CUSTOMERIO_{0}_WORKSPACE_NAME', inputs.sample_app_name)] }}" >> "$ENV_FILE"
           echo "BRANCH_NAME=${{ env.BRANCH_NAME }}" >> "$ENV_FILE"
           echo "COMMIT_HASH=${{ env.COMMIT_HASH }}" >> "$ENV_FILE"
           LAST_TAG="${LATEST_TAG:-untagged}"
