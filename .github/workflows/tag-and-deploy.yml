@@ -42,7 +42,7 @@ jobs:
     steps:
       - name: 'Generate token'
         id: generate_token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
           private-key: ${{ secrets.CIO_APP_SECRET }}
@@ -80,7 +80,7 @@ jobs:
         run: flutter pub publish --dry-run
 
       - name: Deploy git tag via semantic-release
-        uses: cycjimmy/semantic-release-action@b12c8f6015dc215fe37bc154d4ad456dd3833c90 # v6.0.0
+        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
         id: semantic-release
         with:
           # Keep semantic-release and its changelog preset on a compatible writer version.
@@ -93,7 +93,7 @@ jobs:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
 
       - name: Notify team of git tag creation
-        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         if: steps.semantic-release.outputs.new_release_published == 'true'
         # The tag is already pushed: a failed post must not fail this job and skip the pub.dev publish, which a rerun
         # can't recover because semantic-release then finds the release already tagged.
@@ -129,7 +129,7 @@ jobs:
             }
 
       - name: Notify team of failure
-        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         if: ${{ failure() }}
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -255,7 +255,7 @@ jobs:
 
       - name: Publish to pub.dev
         if: ${{ steps.registry.outputs.has_version == 'false' }}
-        uses: k-paxian/dart-package-publisher@e555d5c07a728bca4c6706ff8907a76ab53a5bf0 # master
+        uses: k-paxian/dart-package-publisher@8fdba1dbf624c712706281a6f91cb50b6bfc2eaf # master
         with:
           credentialJson: ${{ secrets.CREDENTIAL_JSON }}
           flutter: true
@@ -272,7 +272,7 @@ jobs:
           timeout-minutes: '10'
 
       - name: Notify team of successful deployment
-        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         # Not when pub.dev already had the version: that release was announced when it was published.
         if: ${{ steps.registry.outputs.has_version == 'false' }}
         # pub.dev has the release by now, so a failed post must not report a failed deployment or skip the sample app
@@ -309,7 +309,7 @@ jobs:
             }
 
       - name: Notify team of failure
-        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         if: ${{ failure() }}
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
