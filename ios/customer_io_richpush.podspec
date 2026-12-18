@@ -1,6 +1,7 @@
 #
 # To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
-# Run `pod lib lint customer_io_richpush.podspec` to validate before publishing.
+# Validate changes with the CocoaPods sample app (apps/flutter_sample_cocoapods) and
+# scripts/check_cocoapods_swift_package_install.rb, as the Validate CocoaPods integration workflow does.
 #
 # Used by customers to link the native push module into their Notification Service Extension (NSE) target for rich push:
 #   target 'NotificationServiceExtension' do

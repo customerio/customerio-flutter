@@ -480,7 +480,8 @@ jobs:
 
       - name: pod install
         if: ${{ inputs.sample_app_name != 'flutter_sample_spm' }}
-        # The cached ~/.cocoapods index can predate a newly pinned native SDK version.
+        # The cached ~/.cocoapods index can predate a pod version the sample's plugins pin, such as FlutterFire's
+        # FirebaseMessaging.
         run: bundle exec pod install --repo-update --project-directory=ios
 
       - name: Test and audit the CocoaPods integration
