@@ -78,8 +78,11 @@ Some tools: fvm, asdf, rtx'
 	step 'Install flutter dependencies by running:
 	flutter pub get' run_install_flutter_deps
 
-	step 'Install iOS project dependencies using cocoapods by running:
+	# Only an app with Swift Package Manager off has an ios/Podfile.
+	if [[ -f "$APP_DIR/ios/Podfile" ]]; then
+		step 'Install iOS project dependencies using cocoapods by running:
 	bundle exec pod install --project-directory=ios' run_install_pods
+	fi
 
 	step 'Optional - Run app on device or emulator by running:
 	flutter run' run_start_project

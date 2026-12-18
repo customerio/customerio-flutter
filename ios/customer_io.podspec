@@ -1,6 +1,7 @@
 #
 # To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
-# Run `pod lib lint customer_io.podspec` to validate before publishing.
+# Validate changes with the CocoaPods sample app (apps/flutter_sample_cocoapods) and
+# scripts/check_cocoapods_swift_package_install.rb, as the Validate CocoaPods integration workflow does.
 #
 # For apps whose pods CocoaPods installs: Swift Package Manager turned off, or an add-to-app host app. Flutter's Swift
 # Package Manager mode uses customer_io/Package.swift instead. Either way the native SDK comes from customerio-ios's

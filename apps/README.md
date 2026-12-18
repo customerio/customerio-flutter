@@ -4,8 +4,8 @@ Two sample apps for testing the Flutter SDK, differentiated by iOS dependency ma
 
 | App | Directory | Bundle ID (iOS) | Purpose |
 |-----|-----------|----------------|---------|
-| **SPM** (primary) | `flutter_sample_spm/` | `io.customer.testbed.flutter.spm` | Primary test app using SPM for iOS CIO SDK dependencies. |
-| **CocoaPods** (secondary) | `flutter_sample_cocoapods/` | `io.customer.testbed.flutter.cocoapods` | Secondary test app using CocoaPods for iOS CIO SDK dependencies. |
+| **SPM** (primary) | `flutter_sample_spm/` | `io.customer.testbed.flutter.spm` | Primary test app, with Swift Package Manager on: Flutter builds the plugin from `ios/customer_io/Package.swift`. |
+| **CocoaPods** (secondary) | `flutter_sample_cocoapods/` | `io.customer.testbed.flutter.cocoapods` | Secondary test app, with Swift Package Manager off: CocoaPods installs the plugin's `customer_io` and `customer_io_richpush` pods, which add the customerio-ios Swift package. |
 
 ## iOS Dependency Management
 
@@ -45,7 +45,8 @@ For a guided interactive walkthrough:
 
 ## CI
 
-- **PRs and pushes**: both apps are built to verify SPM and CocoaPods compatibility
+- **PRs** (except Markdown-only changes): the SPM app is built. The CocoaPods app is built by the Validate CocoaPods integration workflow, when a PR changes the paths it lists (among them `pubspec.yaml`, `ios/`, the CocoaPods app and the CocoaPods scripts).
+- **Pushes to `main` and `feature/*`**: both apps are built.
 - **SDK releases**: only the primary app is built
 
 ### Xcode 27 Flutter toolchain
