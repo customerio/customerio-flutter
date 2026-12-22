@@ -7,6 +7,7 @@ app_identifier([
   # CI builds it signed via the `ios build` lane. Every embedded extension needs its own profile, or
   # the widget is signed with a different certificate than the host app and the build fails.
   "io.customer.testbed.flutter.spm.LiveActivityWidget",
+  "io.customer.testbed.flutter.spm.pushcarousel",
 ])
 
 package_name("io.customer.testbed.flutter.spm")

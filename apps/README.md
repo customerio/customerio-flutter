@@ -43,6 +43,20 @@ For a guided interactive walkthrough:
 ./apps/scripts/setup.sh apps/flutter_sample_spm
 ```
 
+## Push Carousels
+
+Each app has a `PushCarouselContentExtension` target that draws push carousels on iOS, and a five-card carousel you can
+send to a simulator without a Customer.io workspace. Sign in, tap **Show Push Prompt** and allow notifications, put the
+app in the background, then run this from `apps/` and touch and hold the notification:
+
+```bash
+xcrun simctl push booted flutter_sample_spm/push-carousels/carousel.apns
+```
+
+For the CocoaPods app, send `flutter_sample_cocoapods/push-carousels/carousel.apns`. `simctl push` doesn't run the
+Notification Service Extension, so the carousel extension downloads the card images itself. Card 4 has no link, so it
+opens the push's link (the dashboard).
+
 ## CI
 
 - **PRs** (except Markdown-only changes): the SPM app is built. The CocoaPods app is built by the Validate CocoaPods integration workflow, when a PR changes the paths it lists (among them `pubspec.yaml`, `ios/`, the CocoaPods app and the CocoaPods scripts).

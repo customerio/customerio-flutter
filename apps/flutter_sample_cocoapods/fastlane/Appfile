@@ -7,6 +7,7 @@ app_identifier([
   # CI to pass. It is here for the same reason the notification-service one is: running the sample
   # on a device needs a development profile for every embedded extension.
   "io.customer.testbed.flutter.cocoapods.LiveActivityWidget",
+  "io.customer.testbed.flutter.cocoapods.pushcarousel",
 ])
 
 package_name("io.customer.testbed.flutter.cocoapods")

@@ -20,12 +20,15 @@
 		48422FB609C54DCE10F9EDCD /* LiveActivities_Attributes in Frameworks */ = {isa = PBXBuildFile; productRef = 0D913A29B7CCC1625EE8112B /* LiveActivities_Attributes */; };
 		51E50CA61EF5E2B51B4EEF73 /* LiveActivities_Templates in Frameworks */ = {isa = PBXBuildFile; productRef = 83E7FEDC0845D1B0BAC8B6B2 /* LiveActivities_Templates */; };
 		5CEC7F662EEC16CC63ED1691 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 197B0B818009B3BB9BB96F80 /* Foundation.framework */; };
+		686D62ABF9EAB139BF73EF7A /* PushCarouselContentExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 07FE2BCCCB822922BB97CFBC /* PushCarouselContentExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		7A396BF448517E67ACDD3ABA /* NotificationViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6022CD6EC7A88D324C6CC49 /* NotificationViewController.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		B7F5CCB42F87000000000001 /* PermissionChannelHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F5CCB52F87000000000001 /* PermissionChannelHandler.swift */; };
+		CE311015CE9E6EB11303C47B /* Pods_PushCarouselContentExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C23397B4B43575E4F33BDB58 /* Pods_PushCarouselContentExtension.framework */; };
 		D22000012F88000000000001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D22000112F88000000000001 /* SceneDelegate.swift */; };
 		E377A53B8DA8666B0D7793F5 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 959D89812F5C216E228A95E4 /* Pods_Runner.framework */; };
 		F9900D87A1D51D5B77B11693 /* LiveActivityWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3A754581ADAB131B962B39C2 /* LiveActivityWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -46,6 +49,13 @@
 			remoteGlobalIDString = 302D7E30295BEE78005CBB29;
 			remoteInfo = NotificationServiceExtension;
 		};
+		5F6C5B02BA14581056C8374A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 231CB587C5B3D5FAEAB96F08;
+			remoteInfo = PushCarouselContentExtension;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -57,6 +67,7 @@
 			files = (
 				302D7E38295BEE78005CBB29 /* NotificationServiceExtension.appex in Embed Foundation Extensions */,
 				F9900D87A1D51D5B77B11693 /* LiveActivityWidget.appex in Embed Foundation Extensions */,
+				686D62ABF9EAB139BF73EF7A /* PushCarouselContentExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -74,9 +85,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		07FE2BCCCB822922BB97CFBC /* PushCarouselContentExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PushCarouselContentExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		197B0B818009B3BB9BB96F80 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		2C135C58278FB006330B974D /* Pods-PushCarouselContentExtension.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PushCarouselContentExtension.profile.xcconfig"; path = "Target Support Files/Pods-PushCarouselContentExtension/Pods-PushCarouselContentExtension.profile.xcconfig"; sourceTree = "<group>"; };
 		3006373329A1011F00D63963 /* Env.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Env.swift; sourceTree = "<group>"; };
 		30095F29295BC58F00D3389F /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		302D7E31295BEE78005CBB29 /* NotificationServiceExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationServiceExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -92,6 +105,7 @@
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7A6258D5F4955F2DA8E8B7E3 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		93B88CB5056BA062506B34E8 /* PushCarouselContentExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = PushCarouselContentExtension.entitlements; sourceTree = "<group>"; };
 		959D89812F5C216E228A95E4 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
@@ -101,18 +115,31 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		987BA8A89C6CB3EFD12C2CD6 /* Pods-NotificationServiceExtension.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NotificationServiceExtension.debug.xcconfig"; path = "Target Support Files/Pods-NotificationServiceExtension/Pods-NotificationServiceExtension.debug.xcconfig"; sourceTree = "<group>"; };
+		B4FC14BD48FCECBCBF54BD78 /* Pods-PushCarouselContentExtension.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PushCarouselContentExtension.debug.xcconfig"; path = "Target Support Files/Pods-PushCarouselContentExtension/Pods-PushCarouselContentExtension.debug.xcconfig"; sourceTree = "<group>"; };
+		B6022CD6EC7A88D324C6CC49 /* NotificationViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationViewController.swift; sourceTree = "<group>"; };
 		B7F5CCB52F87000000000001 /* PermissionChannelHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionChannelHandler.swift; sourceTree = "<group>"; };
+		C19D8B57BFB9E6DA655DE1AB /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C2027A0000000000000000A1 /* Info-Scene.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Scene.plist"; sourceTree = "<group>"; };
+		C23397B4B43575E4F33BDB58 /* Pods_PushCarouselContentExtension.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_PushCarouselContentExtension.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		D22000112F88000000000001 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		D3B316C244DD5C834D8CB18E /* RideshareLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RideshareLiveActivity.swift; path = LiveActivityWidget/RideshareLiveActivity.swift; sourceTree = "<group>"; };
 		DC62115B1DD0139219C318B5 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = Info.plist; path = LiveActivityWidget/Info.plist; sourceTree = "<group>"; };
 		E5766C6B53ABA56AEFB19225 /* Pods-NotificationServiceExtension.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NotificationServiceExtension.profile.xcconfig"; path = "Target Support Files/Pods-NotificationServiceExtension/Pods-NotificationServiceExtension.profile.xcconfig"; sourceTree = "<group>"; };
 		EDFC0FD173F4E6F4048DC792 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		F2EF1A7B248BC6DC40637B13 /* Pods-PushCarouselContentExtension.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PushCarouselContentExtension.release.xcconfig"; path = "Target Support Files/Pods-PushCarouselContentExtension/Pods-PushCarouselContentExtension.release.xcconfig"; sourceTree = "<group>"; };
 		F62EE4FB6B9A8D86AD03E7BC /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		F682EA52D3CECA56F5B31766 /* Pods_NotificationServiceExtension.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_NotificationServiceExtension.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		2A69BEB18BE1068B0BEAAFD5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CE311015CE9E6EB11303C47B /* Pods_PushCarouselContentExtension.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		302D7E2E295BEE78005CBB29 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -171,8 +198,22 @@
 				7A6258D5F4955F2DA8E8B7E3 /* Pods-Runner.debug.xcconfig */,
 				F62EE4FB6B9A8D86AD03E7BC /* Pods-Runner.release.xcconfig */,
 				EDFC0FD173F4E6F4048DC792 /* Pods-Runner.profile.xcconfig */,
+				B4FC14BD48FCECBCBF54BD78 /* Pods-PushCarouselContentExtension.debug.xcconfig */,
+				F2EF1A7B248BC6DC40637B13 /* Pods-PushCarouselContentExtension.release.xcconfig */,
+				2C135C58278FB006330B974D /* Pods-PushCarouselContentExtension.profile.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		7B1B9C35729AACB295CC61A0 /* PushCarouselContentExtension */ = {
+			isa = PBXGroup;
+			children = (
+				B6022CD6EC7A88D324C6CC49 /* NotificationViewController.swift */,
+				C19D8B57BFB9E6DA655DE1AB /* Info.plist */,
+				93B88CB5056BA062506B34E8 /* PushCarouselContentExtension.entitlements */,
+			);
+			name = PushCarouselContentExtension;
+			path = PushCarouselContentExtension;
 			sourceTree = "<group>";
 		};
 		84F227434A6401B17DB74A10 /* iOS */ = {
@@ -207,6 +248,7 @@
 				B5A766D2ED4D4067A36F2D1D /* Frameworks */,
 				6615E32455EADFC1FBDD78CC /* GoogleService-Info.plist */,
 				3B9CC30C06217F6B6B80AFEE /* LiveActivityWidget */,
+				7B1B9C35729AACB295CC61A0 /* PushCarouselContentExtension */,
 			);
 			sourceTree = "<group>";
 		};
@@ -216,6 +258,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				302D7E31295BEE78005CBB29 /* NotificationServiceExtension.appex */,
 				3A754581ADAB131B962B39C2 /* LiveActivityWidget.appex */,
+				07FE2BCCCB822922BB97CFBC /* PushCarouselContentExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -245,6 +288,7 @@
 				F682EA52D3CECA56F5B31766 /* Pods_NotificationServiceExtension.framework */,
 				959D89812F5C216E228A95E4 /* Pods_Runner.framework */,
 				84F227434A6401B17DB74A10 /* iOS */,
+				C23397B4B43575E4F33BDB58 /* Pods_PushCarouselContentExtension.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -252,6 +296,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		231CB587C5B3D5FAEAB96F08 /* PushCarouselContentExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A750AE1C0D7DA25C161C08C /* Build configuration list for PBXNativeTarget "PushCarouselContentExtension" */;
+			buildPhases = (
+				DAA50EDF0AD5645767D8C184 /* [CP] Check Pods Manifest.lock */,
+				85D260A9D35FB95D993DA552 /* Sources */,
+				2A69BEB18BE1068B0BEAAFD5 /* Frameworks */,
+				3680E176D6FFBB4B53D3DE4D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PushCarouselContentExtension;
+			productName = PushCarouselContentExtension;
+			productReference = 07FE2BCCCB822922BB97CFBC /* PushCarouselContentExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		302D7E30295BEE78005CBB29 /* NotificationServiceExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 302D7E39295BEE78005CBB29 /* Build configuration list for PBXNativeTarget "NotificationServiceExtension" */;
@@ -311,6 +373,7 @@
 			dependencies = (
 				302D7E37295BEE78005CBB29 /* PBXTargetDependency */,
 				924FDE73BFD31CA94C8D4690 /* PBXTargetDependency */,
+				001C20790F3641C4AC4BF748 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -360,12 +423,20 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				302D7E30295BEE78005CBB29 /* NotificationServiceExtension */,
 				97BCC0C849A5ABF970A93242 /* LiveActivityWidget */,
+				231CB587C5B3D5FAEAB96F08 /* PushCarouselContentExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		302D7E2F295BEE78005CBB29 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3680E176D6FFBB4B53D3DE4D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -486,6 +557,28 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
+		DAA50EDF0AD5645767D8C184 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-PushCarouselContentExtension-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
 		FB05793FCEE3100A134F8366 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -515,6 +608,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		85D260A9D35FB95D993DA552 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A396BF448517E67ACDD3ABA /* NotificationViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EA1CF9000F007C117D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -539,6 +640,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		001C20790F3641C4AC4BF748 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PushCarouselContentExtension;
+			target = 231CB587C5B3D5FAEAB96F08 /* PushCarouselContentExtension */;
+			targetProxy = 5F6C5B02BA14581056C8374A /* PBXContainerItemProxy */;
+		};
 		302D7E37295BEE78005CBB29 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 302D7E30295BEE78005CBB29 /* NotificationServiceExtension */;
@@ -572,6 +679,43 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		193AB8ED7BD5390371404917 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2C135C58278FB006330B974D /* Pods-PushCarouselContentExtension.profile.xcconfig */;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = "$(inherited)";
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = PushCarouselContentExtension/PushCarouselContentExtension.entitlements;
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PushCarouselContentExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PushCarouselContentExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.customer.testbed.flutter.cocoapods.pushcarousel;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -800,6 +944,89 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		533CFD4540DF816A63899741 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B4FC14BD48FCECBCBF54BD78 /* Pods-PushCarouselContentExtension.debug.xcconfig */;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = "$(inherited)";
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = PushCarouselContentExtension/PushCarouselContentExtension.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 2YC97BQN3N;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PushCarouselContentExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PushCarouselContentExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.customer.testbed.flutter.cocoapods.pushcarousel;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "match Development io.customer.testbed.flutter.cocoapods.pushcarousel";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		691165B9AB72F4FD8098A4DF /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F2EF1A7B248BC6DC40637B13 /* Pods-PushCarouselContentExtension.release.xcconfig */;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = "$(inherited)";
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = PushCarouselContentExtension/PushCarouselContentExtension.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 2YC97BQN3N;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PushCarouselContentExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PushCarouselContentExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.customer.testbed.flutter.cocoapods.pushcarousel;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "match Development io.customer.testbed.flutter.cocoapods.pushcarousel";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -1034,6 +1261,16 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0A750AE1C0D7DA25C161C08C /* Build configuration list for PBXNativeTarget "PushCarouselContentExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				533CFD4540DF816A63899741 /* Debug */,
+				691165B9AB72F4FD8098A4DF /* Release */,
+				193AB8ED7BD5390371404917 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		302D7E39295BEE78005CBB29 /* Build configuration list for PBXNativeTarget "NotificationServiceExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
