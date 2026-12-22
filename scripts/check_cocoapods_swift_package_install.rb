@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Checks an app's `pod install` result for the CocoaPods path: no customerio-ios CocoaPods pod was installed, and the
-# customer_io and customer_io_richpush pods' Xcode targets (one per variant) link the customerio-ios products their
-# installed subspecs call for, at pubspec.yaml's native_sdk_version.
+# customer_io and customer_io_richpush pods' Xcode targets link the customerio-ios products their installed subspecs
+# call for, at pubspec.yaml's native_sdk_version.
 # Usage: ruby scripts/check_cocoapods_swift_package_install.rb <app>/ios (needs the cocoapods gem)
 
 require 'cocoapods'
@@ -26,30 +26,26 @@ registrations.each do |pod, registration|
   next unless pods.include?(pod) || pods.any? { |name| name.start_with?("#{pod}/") }
 
   subspecs = pods.select { |name| name.start_with?("#{pod}/") }.map { |name| name.split('/', 2)[1] }
-  # When app targets name different subspecs, CocoaPods builds one variant of the pod per subspec, such as
-  # customer_io_richpush-fcm and customer_io_richpush-carousel.
-  targets = project.targets.select do |t|
-    (t.name == pod || t.name.start_with?("#{pod}-")) && t.respond_to?(:package_product_dependencies)
-  end
+  expected = (registration[:products] + subspecs.flat_map { |s| registration[:subspecs].fetch(s, []) }).uniq.sort
+  target = project.targets.find { |t| t.name == pod }
   # Subspec lines without the root pod (a Swift Package Manager app) give customer_io no sources, so CocoaPods makes no
   # buildable target for it and nothing to link.
-  if pod == CustomerIOFlutter::SwiftPackages::PLUGIN_POD && !pods.include?(pod) && targets.empty?
+  if pod == CustomerIOFlutter::SwiftPackages::PLUGIN_POD && !pods.include?(pod) && !target.respond_to?(:package_product_dependencies)
     puts "#{pod} (#{subspecs.join(', ')}): nothing built (subspec lines only)"
     next
   end
-  failures << "#{pod}: no Xcode target with package dependencies in the Pods project" if targets.empty?
-  targets.each do |target|
-    built = target.name == pod ? subspecs : [target.name.delete_prefix("#{pod}-")]
-    expected = (registration[:products] + built.flat_map { |s| registration[:subspecs].fetch(s, []) }).uniq.sort
-    linked = target.package_product_dependencies.select { |d| d.package&.repositoryURL == url }
-    actual = linked.map(&:product_name).sort
-    failures << "#{target.name}: links #{actual.inspect}, expected #{expected.inspect}" unless actual == expected
-    requirements = linked.map { |d| d.package.requirement }.uniq
-    unless requirements == [{ 'kind' => 'exactVersion', 'version' => registration[:version] }]
-      failures << "#{target.name}: customerio-ios requirement #{requirements.inspect}, expected exactly #{registration[:version]}"
-    end
-    puts "#{target.name} (#{built.join(', ')}): #{actual.join(', ')}"
+  unless target.respond_to?(:package_product_dependencies)
+    failures << "#{pod}: no Xcode target with package dependencies in the Pods project"
+    next
   end
+  linked = target.package_product_dependencies.select { |d| d.package&.repositoryURL == url }
+  actual = linked.map(&:product_name).sort
+  failures << "#{pod}: links #{actual.inspect}, expected #{expected.inspect}" unless actual == expected
+  requirements = linked.map { |d| d.package.requirement }.uniq
+  unless requirements == [{ 'kind' => 'exactVersion', 'version' => registration[:version] }]
+    failures << "#{pod}: customerio-ios requirement #{requirements.inspect}, expected exactly #{registration[:version]}"
+  end
+  puts "#{pod} (#{subspecs.join(', ')}): #{actual.join(', ')}"
 end
 
 abort "FAILED\n- #{failures.join("\n- ")}" unless failures.empty?

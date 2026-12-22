@@ -926,18 +926,16 @@ class CocoaPodsSwiftPackagesTest < Minitest::Test
     assert_equal PLUGIN[:subspecs], registration[:subspecs]
   end
 
-  def test_the_rich_push_podspec_is_a_static_pod_with_a_source_file_in_each_subspec
+  def test_the_rich_push_podspec_is_a_static_pod_with_a_source_file_in_its_subspec
     spec = podspec('customer_io_richpush')
     assert_empty all_dependencies(spec)
     assert spec.static_framework
     assert_equal ['fcm'], spec.default_subspecs
-    assert_equal %w[carousel fcm], spec.subspecs.map(&:base_name).sort
-    spec.subspecs.each do |subspec|
-      refute_empty Dir.glob(File.join(REPO_ROOT, 'ios', subspec.attributes_hash['source_files'])), subspec.name
-    end
+    fcm = spec.subspecs.find { |s| s.base_name == 'fcm' }
+    pattern = fcm.attributes_hash['source_files']
+    refute_empty Dir.glob(File.join(REPO_ROOT, 'ios', pattern))
     assert_equal native_sdk_version, spec.attributes_hash['pod_target_xcconfig']['CUSTOMERIO_IOS_VERSION']
-    assert_equal({ version: native_sdk_version, products: [],
-                   subspecs: { 'fcm' => %w[MessagingPushFCM], 'carousel' => %w[MessagingPushCarousel] } },
+    assert_equal({ version: native_sdk_version, products: [], subspecs: { 'fcm' => %w[MessagingPushFCM] } },
                  registrations.fetch('customer_io_richpush'))
   end
 

@@ -3,13 +3,9 @@
 # Validate changes with the CocoaPods sample app (apps/flutter_sample_cocoapods) and
 # scripts/check_cocoapods_swift_package_install.rb, as the Validate CocoaPods integration workflow does.
 #
-# Used by customers to link native push modules into their app extension targets: the Notification Service Extension
-# (NSE) for rich push, and the Notification Content Extension that draws push carousels:
+# Used by customers to link the native push module into their Notification Service Extension (NSE) target for rich push:
 #   target 'NotificationServiceExtension' do
 #     pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios'
-#   end
-#   target 'PushCarouselContentExtension' do
-#     pod 'customer_io_richpush/carousel', :path => '.symlinks/plugins/customer_io/ios'
 #   end
 # It works whether or not the app itself uses Swift Package Manager. The module comes from customerio-ios's Swift
 # package on GitHub, pinned to native_sdk_version: cocoapods_swift_packages.rb adds the package to this pod's Xcode
@@ -40,8 +36,8 @@ Pod::Spec.new do |s|
   # the root spec's own files out when a Podfile names only a subspec, and CocoaPods creates an Xcode target (which the
   # Swift package is added to) only for a pod with sources.
   s.default_subspec = 'fcm'
-  %w[fcm carousel].each do |name|
-    s.subspec(name) { |ss| ss.source_files = 'customer_io_richpush/*.{h,m}' }
+  s.subspec 'fcm' do |ss|
+    ss.source_files = 'customer_io_richpush/*.{h,m}'
   end
 
   # CUSTOMERIO_IOS_VERSION records the pin in the spec, so CocoaPods' incremental installation regenerates the target
@@ -51,6 +47,6 @@ Pod::Spec.new do |s|
   CustomerIOFlutter::SwiftPackages.register(s,
     version: native_sdk_version,
     products: [],
-    subspecs: { 'fcm' => %w[MessagingPushFCM], 'carousel' => %w[MessagingPushCarousel] }
+    subspecs: { 'fcm' => %w[MessagingPushFCM] }
   )
 end

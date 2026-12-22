@@ -21,21 +21,10 @@ iOS shows the cards in a Notification Content Extension. Before you add it, you 
 1. Open `ios/Runner.xcworkspace` in Xcode and add a **Notification Content Extension** target (**File > New > Target**).
    These steps call it `PushCarouselContentExtension`. Set its **Minimum Deployments** to match your app's, and delete
    the `MainInterface.storyboard` file Xcode created.
-2. Link customerio-ios's `MessagingPushCarousel` product to the new target only, the way your app gets its other iOS
-   dependencies:
-   - **Swift Package Manager:** under **General > Frameworks and Libraries**, add **MessagingPushCarousel**. If
-     customerio-ios isn't in your project's **Package Dependencies** yet, add it as the
-     [migration guide](migrate-5-to-6.md#notification-service-extension) describes for the Notification Service
-     Extension.
-   - **CocoaPods:** add the target to `ios/Podfile` and run `pod install`:
-
-     ```ruby
-     target 'PushCarouselContentExtension' do
-       use_frameworks!
-       pod 'customer_io_richpush/carousel', :path => '.symlinks/plugins/customer_io/ios'
-     end
-     ```
-
+2. Select the new target and add customerio-ios's **MessagingPushCarousel** product under **General > Frameworks and
+   Libraries**. If customerio-ios isn't in your project's **Package Dependencies** yet, add
+   `https://github.com/customerio/customerio-ios.git` there first, with **Up to Next Major Version** from `5.0.0`. This
+   is the same with Swift Package Manager and CocoaPods: the extension needs no entry in `ios/Podfile`.
 3. Under **Signing & Capabilities**, add the **App Groups** capability to the new target and select the App Group your
    app uses.
 4. Replace the contents of `NotificationViewController.swift`, returning your own App Group:

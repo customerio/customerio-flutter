@@ -47,13 +47,8 @@ target 'NotificationServiceExtension' do
   pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios'
 end
 
-target 'PushCarouselContentExtension' do
-  use_frameworks!
-  pod 'customer_io_richpush/carousel', :path => '.symlinks/plugins/customer_io/ios'
-end
-
-# The LiveActivityWidget target has no pods: it links the LiveActivities_Attributes and LiveActivities_Templates products
-# of the customerio-ios Swift package (Up to Next Major Version from 5.0.0), added in Xcode.
+# The LiveActivityWidget and PushCarouselContentExtension targets have no pods: they link products of the customerio-ios
+# Swift package (Up to Next Major Version from 5.0.0), added in Xcode.
 
 require File.expand_path(
   File.join('.symlinks', 'plugins', 'customer_io', 'ios', 'cocoapods_deployment_target'),
