@@ -9,7 +9,7 @@ Two sample apps for testing the Flutter SDK, differentiated by iOS dependency ma
 
 ## iOS Dependency Management
 
-SPM vs CocoaPods is controlled per-project via `enable-swift-package-manager` in each app's `pubspec.yaml`. The NSE (NotificationServiceExtension) links the customerio-ios Swift package's `MessagingPushFCM` product (Up to Next Major Version) in the SPM app, and the `customer_io_richpush/fcm` pod in the CocoaPods app. Both apps' Live Activity widgets link the customerio-ios Swift package's `LiveActivities_Attributes` and `LiveActivities_Templates` products (Up to Next Major Version). Neither app installs a Customer.io CocoaPods pod: the plugin's pods add the customerio-ios Swift package during `pod install`.
+SPM vs CocoaPods is controlled per-project via `enable-swift-package-manager` in each app's `pubspec.yaml`. The NSE (NotificationServiceExtension) links the customerio-ios Swift package's `MessagingPushFCM` product (Up to Next Major Version) in the SPM app, and the `customer_io_richpush/fcm` pod in the CocoaPods app. Both apps' Live Activity widgets link the customerio-ios Swift package's `LiveActivities_Attributes` and `LiveActivities_Templates` products (Up to Next Major Version), and their push carousel extensions link its `MessagingPushCarousel` product the same way. Neither app installs a Customer.io CocoaPods pod: the plugin's pods add the customerio-ios Swift package during `pod install`.
 
 ## Shared Code
 
@@ -42,6 +42,20 @@ For a guided interactive walkthrough:
 ```bash
 ./apps/scripts/setup.sh apps/flutter_sample_spm
 ```
+
+## Push Carousels
+
+Each app has a `PushCarouselContentExtension` target that draws push carousels on iOS, and a five-card carousel you can
+send to a simulator without a Customer.io workspace. Sign in, tap **Show Push Prompt** and allow notifications, put the
+app in the background, then run this from `apps/` and touch and hold the notification:
+
+```bash
+xcrun simctl push booted flutter_sample_spm/push-carousels/carousel.apns
+```
+
+For the CocoaPods app, send `flutter_sample_cocoapods/push-carousels/carousel.apns`. `simctl push` doesn't run the
+Notification Service Extension, so the carousel extension downloads the card images itself. Card 4 has no link, so it
+opens the push's link (the dashboard).
 
 ## CI
 

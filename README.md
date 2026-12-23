@@ -54,6 +54,12 @@ Manager on, add `https://github.com/customerio/customerio-ios.git` in Xcode with
 `pod 'customer_io_richpush/fcm', :path => '.symlinks/plugins/customer_io/ios'` in the extension's target. The
 [migration guide](doc/migrate-5-to-6.md#notification-service-extension) has the steps.
 
+# Push carousels
+
+A push carousel is one notification with several cards, each with its own image and link. Android shows it with no
+setup. iOS needs a Notification Content Extension that links the `MessagingPushCarousel` product. See the
+[push carousels guide](doc/push-carousels.md).
+
 # Silent push
 
 Silent pushes show nothing and hand your app the message's data. Register a Dart handler with

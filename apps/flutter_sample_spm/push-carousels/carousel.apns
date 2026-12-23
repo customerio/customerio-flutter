@@ -1,0 +1,57 @@
+{
+  "Simulator Target Bundle": "io.customer.testbed.flutter.spm",
+  "CIO": {
+    "push": {
+      "carousel": {
+        "v": 1,
+        "cards": [
+          {
+            "id": "p-1",
+            "image": "https://placehold.co/1024x512/4F46E5/FFFFFF/png?text=Card+1",
+            "title": "Summer sneakers",
+            "subtitle": "New this week",
+            "link": "flutter-spm://app/settings"
+          },
+          {
+            "id": "p-2",
+            "image": "https://placehold.co/1024x512/059669/FFFFFF/png?text=Card+2",
+            "title": "Rain jackets",
+            "subtitle": "Up to 30% off, today only",
+            "link": "flutter-spm://app/events/custom"
+          },
+          {
+            "id": "p-3",
+            "image": "https://placehold.co/1024x512/DC2626/FFFFFF/png?text=Card+3",
+            "title": "Weekend bags",
+            "link": "flutter-spm://app/attributes/device"
+          },
+          {
+            "id": "p-4",
+            "image": "https://placehold.co/1024x512/D97706/FFFFFF/png?text=Card+4",
+            "subtitle": "No title on this card"
+          },
+          {
+            "id": "p-5",
+            "image": "https://placehold.co/1024x512/0891B2/FFFFFF/png?text=Card+5",
+            "title": "Canvas totes",
+            "subtitle": "Back in stock",
+            "link": "flutter-spm://app/settings"
+          }
+        ]
+      },
+      "image": "https://placehold.co/1024x512/111827/FFFFFF/png?text=Fallback",
+      "link": "flutter-spm://app/dashboard"
+    }
+  },
+  "CIO-Delivery-ID": "push-carousel-sample-delivery",
+  "CIO-Delivery-Token": "push-carousel-sample-token",
+  "aps": {
+    "alert": {
+      "body": "Five picks for you",
+      "title": "This week's picks"
+    },
+    "category": "io.customer.push.carousel.v1",
+    "mutable-content": 1,
+    "sound": "default"
+  }
+}
