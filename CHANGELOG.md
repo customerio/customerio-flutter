@@ -1,3 +1,9 @@
+## [6.3.0](https://github.com/customerio/customerio-flutter/compare/6.2.0...6.3.0) (2026-12-23)
+
+### Features
+
+* **push:** support push carousels ([#478](https://github.com/customerio/customerio-flutter/issues/478)) ([b34972f](https://github.com/customerio/customerio-flutter/commit/b34972ffdb87c4830af407c74e1bd654a5d759cc))
+
 ## [6.2.0](https://github.com/customerio/customerio-flutter/compare/6.1.1...6.2.0) (2026-12-11)
 
 ### Features
