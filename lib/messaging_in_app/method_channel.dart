@@ -40,6 +40,16 @@ class CustomerIOMessagingInAppMethodChannel
   }
 
   @override
+  void pauseMessageDisplay() {
+    methodChannel.invokeNativeMethodVoid(NativeMethods.pauseMessageDisplay);
+  }
+
+  @override
+  void resumeMessageDisplay() {
+    methodChannel.invokeNativeMethodVoid(NativeMethods.resumeMessageDisplay);
+  }
+
+  @override
   void setColorScheme(CioColorScheme colorScheme) {
     methodChannel.invokeNativeMethodVoid(
       NativeMethods.setColorScheme,

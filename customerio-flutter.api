@@ -178,6 +178,8 @@ public final class CustomerIOMessagingInAppPlatform {
 	public fun markInboxMessageOpened(required InboxMessage message);
 	public fun markInboxMessageUnopened(required InboxMessage message);
 	public fun messages(String? topic): Stream<List<InboxMessage>>;
+	public fun pauseMessageDisplay();
+	public fun resumeMessageDisplay();
 	public fun setColorScheme(CioColorScheme colorScheme);
 	public fun setInboxEventListener(InboxEventListener? listener);
 	public fun subscribeToEventsListener(void Function(InAppEvent) onEvent): StreamSubscription<dynamic>;
@@ -256,6 +258,7 @@ public final class InAppConfig {
 	public fun new(
 		String? siteId,
 		CioColorScheme? colorScheme,
+		bool? messageDisplayPaused,
 		NotificationInboxAccessibilityLabels? accessibilityLabels,
 		InAppConfigAndroid? android
 	): InAppConfig;
@@ -263,6 +266,7 @@ public final class InAppConfig {
 	public val accessibilityLabels: NotificationInboxAccessibilityLabels?;
 	public val android: InAppConfigAndroid?;
 	public val colorScheme: CioColorScheme?;
+	public val messageDisplayPaused: bool?;
 	public val siteId: String?;
 }
 

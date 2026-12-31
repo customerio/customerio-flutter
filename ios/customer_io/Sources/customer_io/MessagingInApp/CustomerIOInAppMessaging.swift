@@ -71,6 +71,16 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
                 MessagingInApp.shared.dismissMessage()
             }
 
+        case "pauseMessageDisplay":
+            call.nativeNoArgs(result: result) {
+                MessagingInApp.shared.pauseMessageDisplay()
+            }
+
+        case "resumeMessageDisplay":
+            call.nativeNoArgs(result: result) {
+                MessagingInApp.shared.resumeMessageDisplay()
+            }
+
         case "setColorScheme":
             setColorScheme(call: call, result: result)
 

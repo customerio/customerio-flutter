@@ -14,6 +14,11 @@ class InAppConfig {
   /// `CustomerIO.inAppMessaging.setColorScheme`.
   final CioColorScheme? colorScheme;
 
+  /// Whether to start with queued popups paused, until
+  /// `CustomerIO.inAppMessaging.resumeMessageDisplay` is called. Defaults to false. Inline
+  /// messages and the inbox are not affected.
+  final bool? messageDisplayPaused;
+
   /// Accessibility labels for the Visual Notification Inbox. Optional; an omitted label leaves
   /// that element unlabeled rather than falling back to English.
   final NotificationInboxAccessibilityLabels? accessibilityLabels;
@@ -24,6 +29,7 @@ class InAppConfig {
   InAppConfig({
     this.siteId,
     this.colorScheme,
+    this.messageDisplayPaused,
     this.accessibilityLabels,
     this.android,
   });
@@ -43,6 +49,7 @@ class InAppConfig {
       // sending a value the host never set would make "follow the device" indistinguishable
       // from an explicit choice.
       if (colorScheme != null) 'colorScheme': colorScheme!.rawValue,
+      'messageDisplayPaused': ?messageDisplayPaused,
       if (labels != null && labels.isNotEmpty)
         'notificationInboxAccessibilityLabels': labels,
       if (android != null && android.isNotEmpty) 'android': android,

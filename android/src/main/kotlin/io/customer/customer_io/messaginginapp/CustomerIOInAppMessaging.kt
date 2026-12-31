@@ -121,6 +121,8 @@ internal class CustomerIOInAppMessaging(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "dismissMessage" -> call.nativeNoArgs(result, ::dismissMessage)
+            "pauseMessageDisplay" -> call.nativeNoArgs(result, ::pauseMessageDisplay)
+            "resumeMessageDisplay" -> call.nativeNoArgs(result, ::resumeMessageDisplay)
             "setColorScheme" -> call.nativeMapArgs(result, ::setColorScheme)
             "subscribeToInboxMessages" -> setupInboxChangeListener(call, result)
             "getInboxMessages" -> getInboxMessages(call, result)
@@ -141,6 +143,14 @@ internal class CustomerIOInAppMessaging(
 
     private fun dismissMessage() {
         inAppMessagingModule?.dismissMessage()
+    }
+
+    private fun pauseMessageDisplay() {
+        inAppMessagingModule?.pauseMessageDisplay()
+    }
+
+    private fun resumeMessageDisplay() {
+        inAppMessagingModule?.resumeMessageDisplay()
     }
 
     private fun setColorScheme(args: Map<String, Any>) {
@@ -262,6 +272,7 @@ internal class CustomerIOInAppMessaging(
                     colorSchemeFrom(config)?.let { colorScheme ->
                         setColorScheme(colorScheme)
                     }
+                    config.getAs<Boolean>("messageDisplayPaused")?.let(::setMessageDisplayPaused)
                     inboxAccessibilityLabelsFrom(config)?.let { labels ->
                         setNotificationInboxAccessibilityLabels(labels)
                     }
