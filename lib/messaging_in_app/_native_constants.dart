@@ -1,6 +1,8 @@
 /// Methods specific to In-App module.
 class NativeMethods {
   static const String dismissMessage = "dismissMessage";
+  static const String pauseMessageDisplay = "pauseMessageDisplay";
+  static const String resumeMessageDisplay = "resumeMessageDisplay";
   static const String setColorScheme = "setColorScheme";
   static const String subscribeToInboxMessages = "subscribeToInboxMessages";
   static const String getInboxMessages = "getInboxMessages";

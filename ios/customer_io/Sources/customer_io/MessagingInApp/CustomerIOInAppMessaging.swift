@@ -71,6 +71,18 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
                 MessagingInApp.shared.dismissMessage()
             }
 
+        case "pauseMessageDisplay":
+            call.nativeNoArgs(result: result) {
+                guard self.ensureInitialized(for: "pauseMessageDisplay") else { return }
+                MessagingInApp.shared.pauseMessageDisplay()
+            }
+
+        case "resumeMessageDisplay":
+            call.nativeNoArgs(result: result) {
+                guard self.ensureInitialized(for: "resumeMessageDisplay") else { return }
+                MessagingInApp.shared.resumeMessageDisplay()
+            }
+
         case "setColorScheme":
             setColorScheme(call: call, result: result)
 
@@ -427,6 +439,16 @@ public class CustomerIOInAppMessaging: NSObject, FlutterPlugin {
 
             self.methodChannel?.invokeMethod(method, arguments: args)
         }
+    }
+
+    private func ensureInitialized(for method: String) -> Bool {
+        guard MessagingInApp.shared.hasBeenInitialized else {
+            logger.error(
+                "In-app messaging is not available, so \(method) was ignored. Ensure CustomerIO SDK is initialized with the inApp configuration."
+            )
+            return false
+        }
+        return true
     }
 
     private static let inboxNotAvailableMessage = "Notification Inbox is not available. Ensure CustomerIO SDK is initialized."

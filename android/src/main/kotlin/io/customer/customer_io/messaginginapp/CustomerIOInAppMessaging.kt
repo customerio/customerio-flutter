@@ -121,6 +121,8 @@ internal class CustomerIOInAppMessaging(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "dismissMessage" -> call.nativeNoArgs(result, ::dismissMessage)
+            "pauseMessageDisplay" -> call.nativeNoArgs(result, ::pauseMessageDisplay)
+            "resumeMessageDisplay" -> call.nativeNoArgs(result, ::resumeMessageDisplay)
             "setColorScheme" -> call.nativeMapArgs(result, ::setColorScheme)
             "subscribeToInboxMessages" -> setupInboxChangeListener(call, result)
             "getInboxMessages" -> getInboxMessages(call, result)
@@ -142,6 +144,23 @@ internal class CustomerIOInAppMessaging(
     private fun dismissMessage() {
         inAppMessagingModule?.dismissMessage()
     }
+
+    private fun pauseMessageDisplay() {
+        requireInAppModule("pauseMessageDisplay")?.pauseMessageDisplay()
+    }
+
+    private fun resumeMessageDisplay() {
+        requireInAppModule("resumeMessageDisplay")?.resumeMessageDisplay()
+    }
+
+    private fun requireInAppModule(method: String): ModuleMessagingInApp? =
+        inAppMessagingModule ?: run {
+            logger.error(
+                "In-app messaging is not available, so $method was ignored. " +
+                    "Ensure CustomerIO SDK is initialized with the inApp configuration."
+            )
+            null
+        }
 
     private fun setColorScheme(args: Map<String, Any>) {
         val rawValue = args.getAs<String>(COLOR_SCHEME_KEY)
@@ -262,6 +281,7 @@ internal class CustomerIOInAppMessaging(
                     colorSchemeFrom(config)?.let { colorScheme ->
                         setColorScheme(colorScheme)
                     }
+                    config.getAs<Boolean>("messageDisplayPaused")?.let(::setMessageDisplayPaused)
                     inboxAccessibilityLabelsFrom(config)?.let { labels ->
                         setNotificationInboxAccessibilityLabels(labels)
                     }

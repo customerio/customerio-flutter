@@ -43,6 +43,26 @@ abstract class CustomerIOMessagingInAppPlatform extends PlatformInterface {
     throw UnimplementedError('dismissMessage() has not been implemented.');
   }
 
+  /// Holds queued popups, including one still loading, until
+  /// [resumeMessageDisplay] is called or the app's process ends.
+  ///
+  /// Doesn't close a popup that is already open. Inline messages and the inbox
+  /// are not affected.
+  ///
+  /// Does nothing before `CustomerIO.initialize`. To start with popups paused,
+  /// set `messageDisplayPaused` on `InAppConfig`.
+  void pauseMessageDisplay() {
+    throw UnimplementedError('pauseMessageDisplay() has not been implemented.');
+  }
+
+  /// Lets popups show again and checks the queue against the current screen.
+  ///
+  /// Does nothing before `CustomerIO.initialize`.
+  void resumeMessageDisplay() {
+    throw UnimplementedError(
+        'resumeMessageDisplay() has not been implemented.');
+  }
+
   /// Overrides the color scheme used to render in-app messages.
   ///
   /// Takes effect immediately: messages already on screen — inline views
