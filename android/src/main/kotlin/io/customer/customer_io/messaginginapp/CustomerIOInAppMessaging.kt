@@ -146,12 +146,22 @@ internal class CustomerIOInAppMessaging(
     }
 
     private fun pauseMessageDisplay() {
-        inAppMessagingModule?.pauseMessageDisplay()
+        requireInAppModule("pauseMessageDisplay")?.pauseMessageDisplay()
     }
 
     private fun resumeMessageDisplay() {
-        inAppMessagingModule?.resumeMessageDisplay()
+        requireInAppModule("resumeMessageDisplay")?.resumeMessageDisplay()
     }
+
+    // Returns the in-app module, or null after logging that the call to [method] was ignored.
+    private fun requireInAppModule(method: String): ModuleMessagingInApp? =
+        inAppMessagingModule ?: run {
+            logger.error(
+                "In-app messaging is not available, so $method was ignored. " +
+                    "Ensure CustomerIO SDK is initialized with the inApp configuration."
+            )
+            null
+        }
 
     private fun setColorScheme(args: Map<String, Any>) {
         val rawValue = args.getAs<String>(COLOR_SCHEME_KEY)

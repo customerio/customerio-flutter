@@ -17,6 +17,11 @@ class InAppConfig {
   /// Whether to start with queued popups paused, until
   /// `CustomerIO.inAppMessaging.resumeMessageDisplay` is called. Defaults to false. Inline
   /// messages and the inbox are not affected.
+  ///
+  /// Only the first `CustomerIO.initialize` in the app's process reads this. On Android, closing
+  /// and reopening the activity can run `main()` again in the same process, and the earlier pause
+  /// state stays. Call `pauseMessageDisplay` or `resumeMessageDisplay` after `initialize` to set a
+  /// known state.
   final bool? messageDisplayPaused;
 
   /// Accessibility labels for the Visual Notification Inbox. Optional; an omitted label leaves

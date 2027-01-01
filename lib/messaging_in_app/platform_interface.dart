@@ -56,6 +56,8 @@ abstract class CustomerIOMessagingInAppPlatform extends PlatformInterface {
   }
 
   /// Lets popups show again and checks the queue against the current screen.
+  ///
+  /// Does nothing before `CustomerIO.initialize`.
   void resumeMessageDisplay() {
     throw UnimplementedError(
         'resumeMessageDisplay() has not been implemented.');
