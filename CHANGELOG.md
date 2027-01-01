@@ -1,3 +1,9 @@
+## [6.4.0](https://github.com/customerio/customerio-flutter/compare/6.3.1...6.4.0) (2027-01-01)
+
+### Features
+
+* **in-app:** let apps pause and resume popups ([#483](https://github.com/customerio/customerio-flutter/issues/483)) ([105e71c](https://github.com/customerio/customerio-flutter/commit/105e71caebb6774e6fa3a9e923bbee9fc1fc39c5))
+
 ## [6.3.1](https://github.com/customerio/customerio-flutter/compare/6.3.0...6.3.1) (2026-12-31)
 
 ### Bug Fixes
