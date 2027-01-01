@@ -153,7 +153,6 @@ internal class CustomerIOInAppMessaging(
         requireInAppModule("resumeMessageDisplay")?.resumeMessageDisplay()
     }
 
-    // Returns the in-app module, or null after logging that the call to [method] was ignored.
     private fun requireInAppModule(method: String): ModuleMessagingInApp? =
         inAppMessagingModule ?: run {
             logger.error(
